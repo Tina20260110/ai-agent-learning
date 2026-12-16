@@ -1,7 +1,7 @@
 # learning-progress.md — AI Agent Learning 当前学习进度与验收证据
 
-> **恢复位置**：**Week 5 · Day 30 · Lesson 03-B 是学习路线上的下一节。历史资料确认 03-A 已由学习者验收；本轮代码审计发现当前源码已经包含 `invalidateQueries`，但没有新的学习者验收证据，因此不能把 03-B 标为已完成或已掌握。**
-> **记录截止**：2026-12-15 的上下文迁移。用户本次只要求迁移，不进入新课。
+> **恢复位置**：**Week 5 · Day 30 · Lesson 04-A；Lesson 03-B 已由学习者完成并验收通过。**
+> **记录截止**：2026-12-16；Day 30 · Lesson 03-B 已完成验收，下一节为 04-A。
 > **证据级别**：`[USER-VERIFIED]` 用户在原对话贴出命令、响应或明确“验收通过”；`[FILE-REVIEWED]` 已见源码附件/笔记；`[ASSIGNED]` 仅布置了题目；`[UNKNOWN]` 没有可确认的结果。不是实际登录用户机器复核或云端验证。
 
 ## 0. 进度一眼看懂
@@ -71,7 +71,7 @@
 | `02-A` | `sessionQueryKeys`、`queryClient.getQueryData()`、`refetch()` | ✅ `[USER-VERIFIED]` 缓存有 11 项；读缓存不产生 GET；刷新产生 GET；Build/Lint 通过 |
 | `02-B` | `staleTime: 30_000`、`gcTime: 60_000`、焦点自动 Refetch | ✅ `[USER-VERIFIED]` A 30 秒内无额外 GET、B 30 秒后恢复焦点 GET、C 手动 Refetch GET；Build/Lint 通过 |
 | **`03-A`** | `useMutation` 创建 Session、POST、DB 复核 | ✅ **最近完成**：OPTIONS 204、POST 201、PostgreSQL 查询 1 条、`user_id` 与开发用户匹配、Build/Lint 通过；用户回答了两题 |
-| `03-B` | Mutation 成功后 `invalidateQueries`，同步列表 | `[FILE-REVIEWED]` 当前源码已包含实现；学习者是否按本课完成并验证为 **UNKNOWN**；仍是恢复时下一节 |
+| `03-B` | Mutation 成功后 `invalidateQueries`，同步列表 | ✅ `[FILE-REVIEWED]` `[USER-VERIFIED]` 验收通过 |
 | `04-A` | Session PATCH/DELETE，409/404/204 错误 | **未开始** |
 | `04-B` | 不同登录用户缓存隔离、退出清理旧用户 Query | **未开始** |
 | `05` | 综合验收、知识卡/复习资料 | **未开始** |
@@ -99,15 +99,43 @@
 - 用户思考题：① `useQuery` 按声明/条件触发，`useMutation` 由事件调用 `mutate()`；② Mutation 成功并不自动更新列表 Query Cache。两题方向正确。
 - 用户贴出 `npm run build` / `npm run lint` 通过，Vite 大 Chunk 是提示，非失败。
 
+### Day 30 · Lesson 03-B 验收记录
+
+状态：✅ 已通过  
+验收日期：2026-12-16
+
+实现：
+- 在 `useMutation.onSuccess` 中调用 `invalidateQueries`。
+- 使用 `sessionQueryKeys.list(authSessionId)` 精确匹配。
+- 使用 `await` 等待关联列表 Refetch 完成。
+
+验证：
+- Network：`POST /sessions 201 → GET /sessions 200`。
+- Session 列表无需手动刷新，自动出现新数据。
+- `npm run build`：通过。
+- `npm run lint`：通过。
+
+思考题：
+1. 理解 `invalidateQueries` 覆盖 `staleTime` 的新鲜状态。
+2. 理解 `await` 对 Mutation `isPending` 生命周期的影响。
+3. 已补充失效与自动 Refetch 的区别。
+
+证据：
+- `[FILE-REVIEWED]` GitHub `main` 分支相关代码。
+- `[USER-VERIFIED]` 浏览器行为与构建结果。
+
+下一节：
+Week 5 · Day 30 · Lesson 04-A  
+Session 更新与删除（PATCH / DELETE）
+
 ## 3. **当前课程仍未完成的任务与思考题**
 
 **03-A**：按当前可见验收已完成；没有新的未回答思考题，也不要让学习者重复提交同样验收。
 
-**下一节 03-B**（原教学大纲既定目标；当前代码已有实现，但学习证据不足）：
-- `[FILE-REVIEWED]` 当前源码存在实现；`[USER-VERIFIED]` 本轮没有新增，不能说学习者已验收/掌握。
-- 目标：在创建 Session Mutation 成功后，定位当前登录周期的 `sessionQueryKeys.list(authSessionId)` 并调用 `queryClient.invalidateQueries()`，让活跃的 Session 列表自动重新获取。
-- 未来需检查：能否正确区分当前用户；是否取消/忽略旧身份 Mutation 完成后的副作用；新 Session 是否出现；没有手动刷新也应 GET；Build/Lint/Network/DB 结果；是否对 `invalidateQueries` 返回的 Promise 和用户切换进行正确处理。
-- **03-B 思考题**：当前尚未正式布置，内容/数量为 **UNKNOWN**，不要臆造为已回答。
+**03-B**：已完成并通过 `[FILE-REVIEWED]` `[USER-VERIFIED]` 验收；不再重复布置该节。
+- 已确认目标：在创建 Session Mutation 成功后，定位当前登录周期的 `sessionQueryKeys.list(authSessionId)` 并调用 `queryClient.invalidateQueries()`，让活跃的 Session 列表自动重新获取。
+- 已完成检查：当前用户 Query Key、新 Session 自动出现、无需手动刷新、`invalidateQueries` 返回 Promise 的等待，以及 Build/Lint/Network 结果。
+- **03-B 思考题**：已完成；已确认 `invalidateQueries`、`staleTime`、自动 Refetch 与 `await` 对 Mutation 生命周期的关系。
 
 ### 本轮 Learning Context Audit（2026-12-15）
 - 工作区根目录不是 Git 仓库；`agent-workbench-api` 是 branch `main`、尚无 commit、全部文件未跟踪的独立仓库；`agent-web` 无独立 Git 元数据。
@@ -136,11 +164,11 @@
 ## 5. 下一次开始学习时的恢复检查表
 
 1. **先阅读**：`learning-roadmap.md`、本文件、`project-context.md`、`learning-guidelines.md`。
-2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 03-B`；说明 03-A 已验证事实，并指出 03-B 源码已有实现但学习者验收仍 UNKNOWN。
+2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 04-A`；说明 03-B 已通过的实现和验收事实。
 3. **只核实真实仓库**：`git status --short`, `git log -1 --oneline`；查看 `agent-web/src/api/sessions-api.ts`、`src/component/CreateSessionSmokePanel.tsx`、`src/query/session-query-keys.ts`、`src/query/query-client.ts`、`src/store/useAuthStore.ts`、`src/component/AuthSmokePanel.tsx`、`src/main.tsx`。具体相对路径以 Git 目录为准。
 4. **不打印凭据**：不要输出 `.env` 全文、JWT、密码、DB URL 明文；查看 API Base URL 可只显示 host/port。
 5. **确认后才开课**：先按既定 Day 30 大纲说本节学习目的、前置条件、任务，再分步推进；不重做 03-A。
-6. 用户当前要求“仅迁移”，**本轮不要执行 03-B 代码改造**。
+6. 继续学习时进入 `Week 5 · Day 30 · Lesson 04-A`，不要重复执行 03-B。
 
 ## 6. 参照资料
 

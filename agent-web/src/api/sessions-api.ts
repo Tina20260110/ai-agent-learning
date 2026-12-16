@@ -7,6 +7,11 @@ export type SessionSummary = {
     runCount: number;
 };
 
+export type UpdateSessionResponse = Pick<
+    SessionSummary,
+    "sessionId" | "title" | "runCount"
+>;
+
 export function getSessions(token: string, signal?: AbortSignal,) {
     return apiRequest<SessionSummary[]>("/sessions", {
         token,
@@ -23,4 +28,16 @@ export function createSession(
         token,
         json: { title },
     });
+}
+
+export function updateSession(
+    token: string,
+    sessionId: string,
+    title: string,
+) {
+    return apiRequest<UpdateSessionResponse>(`sessions/${sessionId}`, {
+        method: "PATCH",
+        token,
+        json: { title }
+    })
 }
