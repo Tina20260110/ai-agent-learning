@@ -1,0 +1,260 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { login, getCurrentUser } from "../api/auth-api";
+import { getApiErrorMessage } from "../api/api-error-message";
+import { getSessions } from "../api/sessions-api";
+import { useAgentUIStore } from "../store/useAgentUIStore";
+import { useAuthStore } from "../store/useAuthStore";
+import { useQuery } from "@tanstack/react-query";
+import { sessionQueryKeys } from "../query/session-query-keys";
+import { useQueryClient } from "@tanstack/react-query";
+import type { SessionSummary } from "../api/sessions-api";
+import { CreateSessionSmokePanel } from "./CreateSessionSmokePanel";
+
+export function AuthSmokePanel() {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [status, setStatus] = useState("未登录");
+    const [loading, setLoading] = useState(false);
+
+
+    const selectedSessionId = useAgentUIStore(
+        (state) => state.selectedSessionId
+    );
+
+    const selectSession = useAgentUIStore(
+        (state) => state.selectSession
+    );
+
+    const accessToken = useAuthStore((state) => state.accessToken);
+
+    const setAccessToken = useAuthStore(
+        (state) => state.setAccessToken
+    );
+
+    const clearAuth = useAuthStore(
+        (state) => state.clearAuth
+    );
+
+    const authSessionId = useAuthStore((state) => state.authSessionId);
+
+    const queryClient = useQueryClient();
+
+    const [cacheStatus, setCacheStatus] = useState("");
+
+    function inspectSessionCache() {
+        if (!authSessionId) {
+            setCacheStatus("当前没有登录会话");
+            return;
+        }
+
+        // 读取 QueryClient 中缓存的数据，本身不会发起 Http 请求
+        const cached = queryClient.getQueryData<SessionSummary[]>(
+            sessionQueryKeys.list(authSessionId),
+        );
+
+        setCacheStatus(
+            cached
+                ? `缓存中有 ${cached.length} 个 Session`
+                : "当前没有已缓存的 Session 数据",
+        );
+    }
+
+    // 使用 useQuery 来管理会话状态
+    // 这里使用 useQuery 来自动处理查询状态，如 pending、fetching、error 等
+    // 解构 useQuery 返回的对象，获取属性并且 重命名属性名
+    const {
+        data: sessions = [],
+        isPending: sessionsPending,
+        isFetching: sessionsFetching,
+        isError: sessionsIsError,
+        error: sessionsError,
+        isStale: sessionsStale,
+        dataUpdatedAt,
+        refetch: refetchSessions,
+    } = useQuery({
+        // queryKey 用于唯一标识查询，当 queryKey 变化时，查询将重新执行
+        queryKey: sessionQueryKeys.list(authSessionId),
+
+        // queryFn 是查询函数，用于获取数据
+        queryFn: ({ signal }) => {
+            if (!accessToken) {
+                throw new Error("用户尚未登录");
+            }
+
+            return getSessions(accessToken, signal);
+        },
+        // enabled 用于控制是否执行查询，未登录时不执行请求
+        enabled: Boolean(accessToken && authSessionId),
+
+        // 本节关闭自动重试，便于观察真实错误
+        retry: false,
+        staleTime: 30_000, // 30 秒内数据保持新鲜
+        gcTime: 60_000, // 缓存过期时间，单位毫秒
+        refetchOnWindowFocus: true, // 当窗口获得焦点时，重新请求数据
+    });
+
+
+
+
+    function handleLogout() {
+
+        clearAuth();
+        selectSession(null);
+
+        setStatus("已退出登录");
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        if (loading) return;
+
+        setLoading(true);
+        setStatus("正在登录...");
+
+        clearAuth();
+        selectSession(null);
+
+        const submittedPassword = password;
+        setPassword("");
+
+        try {
+            const result = await login({
+                email,
+                password: submittedPassword,
+            });
+
+            if (
+                typeof result.accessToken !== "string" ||
+                !result.accessToken
+            ) {
+                throw new Error("服务端没有返回有效的 Access Token");
+            }
+
+            setAccessToken(result.accessToken);
+            setStatus("登录成功，正在验证 /auth/me...");
+
+            // 使用真实 JWT 请求受保护资源
+            await getCurrentUser(result.accessToken);
+
+            setStatus("登录成功，/auth/me 返回 HTTP 200");
+        } catch (error: unknown) {
+            clearAuth();
+            setStatus(getApiErrorMessage(error));
+
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <section>
+            <h2>JWT 登录联调</h2>
+
+            <form onSubmit={handleSubmit}>
+                <label>
+                    邮箱
+                    <input
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        autoComplete="username"
+                        required
+                    />
+                </label>
+
+                <label>
+                    密码
+                    <input
+                        type="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete="current-password"
+                        required
+                    />
+                </label>
+
+                <button type="submit" disabled={loading}>
+                    {loading ? "处理中..." : "登录"}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loading || !accessToken}
+                >
+                    退出登录
+                </button>
+            </form>
+
+            <p role="status">{status}</p>
+
+            <button
+                type="button"
+                disabled={!accessToken || sessionsFetching}
+                onClick={() => void refetchSessions()}
+            >
+                {sessionsFetching ? "正在加载..." : "刷新我的会话"}
+            </button>
+
+            <button type="button" onClick={inspectSessionCache}>
+                查看 Session 缓存
+            </button>
+
+            <p>{cacheStatus}</p>
+
+            <p role="status">
+                {!accessToken
+                    ? "请先登录"
+                    : sessionsPending
+                        ? "正在加载会话..."
+                        : sessionsIsError
+                            ? getApiErrorMessage(sessionsError)
+                            : `成功加载 ${sessions.length} 个会话`}
+            </p>
+
+            {accessToken && !sessionsPending && !sessionsIsError && (
+                <ul>
+                    {sessions.map((session) => (
+                        <li key={session.sessionId}>
+                            <button
+                                type="button"
+                                aria-pressed={
+                                    selectedSessionId === session.sessionId
+                                }
+                                onClick={() => selectSession(session.sessionId)}
+                            >
+                                {session.title}（{session.runCount} Runs）
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {accessToken && (
+                <div>
+                    <p>数据状态：{sessionsStale ? "Stale" : "Fresh"}</p>
+
+                    <p>
+                        网络状态：
+                        {sessionsFetching ? "Fetching" : "Idle"}
+                    </p>
+
+                    <p>
+                        最近成功更新时间：
+                        {dataUpdatedAt
+                            ? new Date(dataUpdatedAt).toLocaleTimeString()
+                            : "尚未获取"}
+                    </p>
+                </div>
+            )}
+            {accessToken && authSessionId && (
+                <CreateSessionSmokePanel
+                    key={authSessionId} // 保证切换登录周期后，表单组件能重新创建
+                    accessToken={accessToken}
+                    authSessionId={authSessionId}
+                />
+            )}Ï
+        </section>
+    );
+}

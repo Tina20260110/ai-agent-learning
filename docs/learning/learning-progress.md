@@ -1,0 +1,153 @@
+# learning-progress.md — AI Agent Learning 当前学习进度与验收证据
+
+> **恢复位置**：**Week 5 · Day 30 · Lesson 03-B 是学习路线上的下一节。历史资料确认 03-A 已由学习者验收；本轮代码审计发现当前源码已经包含 `invalidateQueries`，但没有新的学习者验收证据，因此不能把 03-B 标为已完成或已掌握。**
+> **记录截止**：2026-12-15 的上下文迁移。用户本次只要求迁移，不进入新课。
+> **证据级别**：`[USER-VERIFIED]` 用户在原对话贴出命令、响应或明确“验收通过”；`[FILE-REVIEWED]` 已见源码附件/笔记；`[ASSIGNED]` 仅布置了题目；`[UNKNOWN]` 没有可确认的结果。不是实际登录用户机器复核或云端验证。
+
+## 0. 进度一眼看懂
+
+| 阶段 | 状态 | 可确认的主要结果 | 尚不能认定完成 |
+|---|---|---|---|
+| Week 1 | 教学已完成 | Node+TS+DeepSeek 模型调用、JSON Schema/Zod、Tool Calling、Task Agent CLI | 生产 Agent、DB、权限 |
+| Week 2 | 教学已完成 | SSE、React/Reducer、Abort、Tool Cards，Day 13 九项联调验收 | 断线续传/生产完整性 |
+| Week 3 | 主要功能已完成，收官逐条证据有空缺 | Run/Timeline/Zustand/Snapshot/Hydration、编辑重跑、Tool Retry 前端契约、Usage 缺失态与部分指标测试 | 真实服务端 Tool Retry；Day 21 全部清单的最终证据 |
+| Week 4 | 本地教学验收完成 | NestJS、Prisma/Postgres、JWT/Authz、双用户隔离、Docker/Compose/Volume/日志/限流 | 云端部署、并发强保证、生产安全/备份 |
+| Week 5 Day 29 | **完成** | CORS、JWT 前后端联调、Session GET、Auth/UI Store、请求竞态 | 正式 Workbench 全面接入后端 |
+| Week 5 Day 30 | **进行中** | TanStack Query 01-A/B、02-A/B、03-A 已通过；当前源码已出现 03-B 逻辑 | 03-B 学习验收 UNKNOWN；04-A/B、05 未开始 |
+| Week 6–12 | **未开始/证据 UNKNOWN** | 原计划存在 | 不得声称已完成任何交付/投递 |
+
+## 1. 已掌握/已实践（按逐日线索）
+
+### Week 1：Task Agent CLI
+- Day 1–3：LLM/Token/Message/Prompt 角色，Node/TS 运行、`tsx` 与 `tsc --noEmit`、`openai` SDK 指向 DeepSeek、API Key 通过环境变量、错误边界与 Usage。
+- Day 4：Structured Output `json_object` vs `json_schema`、Zod `safeParse()`，不能把 TS 类型当运行时校验。
+- Day 5：真实 Tool Calling 两轮模型请求、`function_call`/`call_id`/`function_call_output`、白名单+Zod 校验、内存任务查询。
+- Day 6：把 API Demo 组合成 CLI `parse/ask/help/exit`。
+- Day 7：架构复盘、什么是 LLM 提议 vs 应用执行，边界：只读、无 DB、无鉴权。
+
+### Week 2：React Agent v0
+- Day 8：Streaming 的增量文本与终态，`streamReducer()`，AbortController。
+- Day 9：Node SSE、浏览器 `fetch + ReadableStream + TextDecoder`，处理分包/事件边界与 Zod。
+- Day 10：React `App.tsx` 的流式 Chat UI，SSE Event → Reducer → 展示。
+- Day 11：客户端取消/服务端断连处理、旧请求结果隔离、HTTP EOF ≠ SSE `done`、资源释放。
+- Day 12：工具调用 `tool_start`/`tool_result`/`tool_error`，Tool Reducer、ToolCallCard。
+- Day 13：前后端 Agent v0 集成；[USER-VERIFIED] **九项**端到端验收通过（历史笔记记载）。
+- Day 14：结构/异常/安全边界复盘；未再次完整构建，不能据此推断所有生产指标通过。
+
+### Week 3：Agent UI 工程化
+- Day 15：独立 AgentRun `runId` 与运行历史；状态机纯 reducer（pending/running/paused/completed/failed/cancelled）。
+- Day 16：Tool Execution Timeline 只追加事件，`eventId/runId/callId/sequence/timestamp`，按 Run 过滤、按 sequence 排序。
+- Day 17：Zustand 管共享运行历史与 UI 选择，Reducer 管合法状态转换，尽量避免双数据源。
+- Day 18：localStorage Snapshot schema v1、Zod 校验、一致性检查、Hydration、损坏数据防覆盖。
+- Day 19：Edit Draft/Rerun、新 Run ID 与旧历史不变；Tool Retry `read_only` 保守规则、pending/uncertain/请求身份前端契约，Vitest 模拟链路通过。[文件有 Lesson 01-A~03-D 细目]
+- Day 20：实际代码中存在 Run Duration、Tool Metrics、Token Usage UI/测试；**全日精确验收 UNKNOWN**。
+- Day 21：有 v0.5 收官清单和 Dashboard 挂载目标，**收官 01-A～04 全部验收 UNKNOWN**。
+
+### Week 4：NestJS + PostgreSQL + Prisma + 安全 + Docker
+- Day 22：NestJS Controller/Service/DTO 与 Mock `/runs` 接口（Day 25 历史文档追认；精确验收细目 UNKNOWN）。
+- Day 23：关系模型、主键、外键、SQL 推演；**当日尚未完成数据库真实迁移**。
+- Day 24：PostgreSQL Docker Compose、Prisma Schema/Migration/Client、PrismaService、Session/AgentRun 关系、Nested Write 与回滚实测。
+- Day 25：[USER-VERIFIED] `POST /runs` 201、`GET /runs/:runId` 200/404/400、`POST /runs/:runId/cancel` 200 和重复取消 409；SQL 状态变化持久化；Nest build 通过。
+- Day 26：[USER-VERIFIED] Session GET 列表/详情、POST/PATCH/DELETE、Message POST/GET，DTO 空白校验、UUID 验证、RunCount；空 Session DELETE 204，活跃 Run 拒绝删除 409；Message role 非法返回 400；排序 `createdAt ASC, id ASC`。
+- Day 27：[USER-VERIFIED] User & JWT/bcrypt；一个历史 `P3018`（给非空 sessions 加非空 `user_id`）已用 rolled-back 和可空过渡恢复；手动核实旧 Session 归属后回填；JwtAuthGuard + 对象级授权；双用户对抗：B 查询/修改/删除/取消 A 资源均 404，数据库内容未变。
+- Day 28：[USER-VERIFIED] HTTP Request ID/日志、Service 成功日志、配置 Fail Fast、登录 3 次 401 后第 4 次 429、Docker 镜像构建及 Compose API+DB、容器端口与 DNS 修复、外部 Volume 重建前后数据一致、迁移状态 up-to-date。
+
+### Week 5 · Day 29：联调已完成
+- HTTP Client：`VITE_API_BASE_URL`、Bearer、JSON、`ApiError`、204、AbortSignal；失败文案映射 400/401/403/404/409/429/503。
+- CORS：`localhost:5173 → localhost:3000`，预检 OPTIONS 204；曾误访问 Docker :3001（旧镜像 CORS）后修正环境变量及重启 Vite。
+- JWT 登录：`POST /auth/login` 200，`GET /auth/me` 200。
+- Session 查询：`GET /sessions` 200，页面成功显示 **11 个当时的 Session**（此数是历史时点，不是当前最新计数）。
+- `useAgentUIStore`：`selectedSessionId` 与 `selectedRunId`，切 Session 同一次 set 清 Run 选择。
+- `useAuthStore`：内存 Token，不写 localStorage；组件刷新清空。
+- 竞态：Session 请求版本号和 Token 检查（Day 30 将由 Query 代替常规查询手动实现）；认识 Abort HTTP ≠ 取消服务端 Run。
+- [USER-VERIFIED] Day29 Build/Lint/浏览器联调通过；两份 Markdown 知识卡已生成。
+
+## 2. **当前 Day 30** 逐 Lesson 精确进度
+
+| Lesson | 核心实践 | 作业 / 验收状态 |
+|---|---|---|
+| `01-A` | `npm install @tanstack/react-query`，共享 QueryClient，main.tsx Provider | ✅ `[USER-VERIFIED]` v5.108.7，Build/Lint 通过 |
+| `01-B` | useQuery Sessions，`enabled`、`queryKey: ['sessions', authSessionId]`、`signal` | ✅ `[USER-VERIFIED]` 自动 GET /sessions、切用户、登出、Build/Lint 通过 |
+| `02-A` | `sessionQueryKeys`、`queryClient.getQueryData()`、`refetch()` | ✅ `[USER-VERIFIED]` 缓存有 11 项；读缓存不产生 GET；刷新产生 GET；Build/Lint 通过 |
+| `02-B` | `staleTime: 30_000`、`gcTime: 60_000`、焦点自动 Refetch | ✅ `[USER-VERIFIED]` A 30 秒内无额外 GET、B 30 秒后恢复焦点 GET、C 手动 Refetch GET；Build/Lint 通过 |
+| **`03-A`** | `useMutation` 创建 Session、POST、DB 复核 | ✅ **最近完成**：OPTIONS 204、POST 201、PostgreSQL 查询 1 条、`user_id` 与开发用户匹配、Build/Lint 通过；用户回答了两题 |
+| `03-B` | Mutation 成功后 `invalidateQueries`，同步列表 | `[FILE-REVIEWED]` 当前源码已包含实现；学习者是否按本课完成并验证为 **UNKNOWN**；仍是恢复时下一节 |
+| `04-A` | Session PATCH/DELETE，409/404/204 错误 | **未开始** |
+| `04-B` | 不同登录用户缓存隔离、退出清理旧用户 Query | **未开始** |
+| `05` | 综合验收、知识卡/复习资料 | **未开始** |
+
+### Day 30 · Lesson 03-A 最新实证
+
+- 上传 `sessions-api(1).ts`：
+  ```ts
+  export function getSessions(token: string, signal?: AbortSignal) {
+    return apiRequest<SessionSummary[]>('/sessions', { token, signal });
+  }
+  export function createSession(token: string, title: string) {
+    return apiRequest<SessionSummary>('/sessions', {
+      method: 'POST', token, json: { title }
+    });
+  }
+  ```
+- 历史上传版本的 `CreateSessionSmokePanel.tsx` 未见 `invalidateQueries`；本轮当前工作区源码已见 `queryClient.invalidateQueries({ queryKey: sessionQueryKeys.list(authSessionId), exact: true })`，并在成功后清空输入框。由于没有新的用户操作/Network/DB 验收记录，不能据此认定 03-B 已完成。
+- 浏览器 Network 图片：`OPTIONS /sessions → 204`、`POST /sessions → 201`。
+- PostgreSQL 结果截图：
+  - `id = 4cb4c682-8c87-4d01-8e4c-39d501557ab6`
+  - `title = Day30 TanStack Query Mutation Test`
+  - `user_id = 85bc023f-a7c9-48e5-a2c8-a1d549449f63`
+  - 仅说明**当时**查询返回 1 行；不推断目前该行仍存在或新 Session 已反映到 Query 缓存。
+- 用户思考题：① `useQuery` 按声明/条件触发，`useMutation` 由事件调用 `mutate()`；② Mutation 成功并不自动更新列表 Query Cache。两题方向正确。
+- 用户贴出 `npm run build` / `npm run lint` 通过，Vite 大 Chunk 是提示，非失败。
+
+## 3. **当前课程仍未完成的任务与思考题**
+
+**03-A**：按当前可见验收已完成；没有新的未回答思考题，也不要让学习者重复提交同样验收。
+
+**下一节 03-B**（原教学大纲既定目标；当前代码已有实现，但学习证据不足）：
+- `[FILE-REVIEWED]` 当前源码存在实现；`[USER-VERIFIED]` 本轮没有新增，不能说学习者已验收/掌握。
+- 目标：在创建 Session Mutation 成功后，定位当前登录周期的 `sessionQueryKeys.list(authSessionId)` 并调用 `queryClient.invalidateQueries()`，让活跃的 Session 列表自动重新获取。
+- 未来需检查：能否正确区分当前用户；是否取消/忽略旧身份 Mutation 完成后的副作用；新 Session 是否出现；没有手动刷新也应 GET；Build/Lint/Network/DB 结果；是否对 `invalidateQueries` 返回的 Promise 和用户切换进行正确处理。
+- **03-B 思考题**：当前尚未正式布置，内容/数量为 **UNKNOWN**，不要臆造为已回答。
+
+### 本轮 Learning Context Audit（2026-12-15）
+- 工作区根目录不是 Git 仓库；`agent-workbench-api` 是 branch `main`、尚无 commit、全部文件未跟踪的独立仓库；`agent-web` 无独立 Git 元数据。
+- 本轮复现：前端 tests 26/26、lint、build 通过；后端 build/lint 通过，后端 test 因 5 个 smoke spec 未提供 Nest 依赖而失败；根 typecheck 因 `console` 与 `lib` 配置不匹配而失败。
+- 未启动 API、Docker 或数据库；没有新增 HTTP/SQL 验收证据。
+
+**后续 04-A/B/05**：按 roadmap 保持待开始；不要越级直接实现。
+
+## 4. 待解决问题 / 已知技术债（不是本次作业）
+
+| 项目 | 当前证据/风险 | 后续方向（不等于确定实施方式） |
+|---|---|---|
+| Session Query 旧用户缓存 | `authSessionId` 防止同 Key 复用，但缓存可能仍留内存 | Day 30 04-B 主动 cancel/remove/clear 与身份隔离 |
+| Mutation 与账号切换 | 03-A 在子组件接收 token、key=authSessionId；卸载不意味着 POST 撤销 | 03-B/04-B 审核异步副作用和缓存归属 |
+| 前端 `authSessionId` | 用 UUID 标识登录周期，不是 userId 或后端 Session ID | 一直保留语义区分 |
+| 本地 Snapshot 与服务端历史 | Week 3 localStorage 的 Run/Timeline 非当前用户隔离的服务端缓存 | 避免跨用户混显/覆盖，后续迁移 |
+| 实际 AgentRun ID | 旧 `App.tsx` 曾使用 `crypto.randomUUID()` 与 `sessionId:'test'` | 接真实 POST /runs 后用服务端 ID；现有 Git 最新情况待验证 |
+| Tool Retry / Resume | 仅前端规则与测试，缺真实安全后端执行 | Week 7+ 后续 |
+| Token Usage | 目前历史界面用 `N/A`，未接真实 Usage | 取得可信 API/事件后接入 |
+| SSE 重连与持久化 | 前端流式 Demo 有；真实 NestJS SSE 写 DB 未证实 | Week 5 后续 |
+| Session 删除竞态 | 先 count 活跃 Run 再 delete 不是严格并发原子 | 后续事务/锁策略 |
+| 服务端安全与部署 | 本地 JWT、限流、Compose 已验；云部署、共享限流/Secret 轮换/备份未验收 | Week 5 / Week 10 |
+| 前端 Bundle | Vite 多次提示 chunk >500KB（最近 ~782KB） | 后续按业务分块，不阻碍本期验收 |
+| 项目代码现状 | 对话上传文件与当前工作区存在版本差异；当前没有可用根 Git HEAD | **以当前工作区源码与新的运行时验收为准，先不要覆盖历史证据** |
+
+## 5. 下一次开始学习时的恢复检查表
+
+1. **先阅读**：`learning-roadmap.md`、本文件、`project-context.md`、`learning-guidelines.md`。
+2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 03-B`；说明 03-A 已验证事实，并指出 03-B 源码已有实现但学习者验收仍 UNKNOWN。
+3. **只核实真实仓库**：`git status --short`, `git log -1 --oneline`；查看 `agent-web/src/api/sessions-api.ts`、`src/component/CreateSessionSmokePanel.tsx`、`src/query/session-query-keys.ts`、`src/query/query-client.ts`、`src/store/useAuthStore.ts`、`src/component/AuthSmokePanel.tsx`、`src/main.tsx`。具体相对路径以 Git 目录为准。
+4. **不打印凭据**：不要输出 `.env` 全文、JWT、密码、DB URL 明文；查看 API Base URL 可只显示 host/port。
+5. **确认后才开课**：先按既定 Day 30 大纲说本节学习目的、前置条件、任务，再分步推进；不重做 03-A。
+6. 用户当前要求“仅迁移”，**本轮不要执行 03-B 代码改造**。
+
+## 6. 参照资料
+
+- 原始 12 周规划：《前端 → AI Agent 前端 12 周计划 .md》。
+- Week 1/2/3：`Week1_Day*_Core_Notes.md`、`Week2_Day*_Core_Notes.md`、`knowledge-card*.md`、Day 19 `learning-review.md`、`Day21_开课任务.md`。
+- Week 4：`Day24_NestJS_Prisma_PostgreSQL_知识卡与复盘.md`、`Day25_Agent_Workbench_NestJS_真实API_知识卡与复盘.md`、`Week4_NestJS_Prisma_JWT_Docker_周复习手册.md`。
+- Week 5 Day29：`Day29_前后端联调_认证_CORS_状态管理_知识卡.md`、`Day29_前后端联调_复习手册与面试题.md`。
+- Day 30：最近学习对话、用户上传 `sessions-api(1).ts` 与 `CreateSessionSmokePanel.tsx`，浏览器 Network、PostgreSQL SQL 结果截图、用户构建反馈。
+
+> **防误判原则**：历史“build 通过”只代表当时用户环境；“前端有类型”不表示运行时 JSON 已验证；“DB 查到新记录”不代表 Query 列表已自动更新；“已布置课”不等于“已完成课”。

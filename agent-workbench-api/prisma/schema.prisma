@@ -1,0 +1,94 @@
+// 描述数据库的数据模型
+// 后续还会在这里定义 Session、AgentRun 的字段、主键、外键和关联关系。
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  userId String? @map("user_id") @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  // TODO：
+  // 一个 Session 有多个 AgentRun
+  // 字段名：runs
+  runs     AgentRun[]
+  messages Message[]
+
+  @@map("sessions")
+}
+
+model AgentRun {
+  id String @id @default(uuid()) @db.Uuid
+
+  sessionId String @map("session_id") @db.Uuid
+
+  // 定义与 Session 的关系
+  // 通过 sessionId 引用 Session.id
+  // 删除 Session 时级联删除 AgentRun
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  question String
+  status   String @default("pending")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // DateTime，可为 null
+  startedAt DateTime? @map("started_at") @db.Timestamptz(3)
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  @@map("agent_runs")
+}
+
+model Message {
+  id String @id @default(uuid()) @db.Uuid
+
+  sessionId String @map("session_id") @db.Uuid
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  role String
+
+  content String
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("messages")
+}
+
+model User {
+  // id：UUID 主键，默认生成
+  id String @id @default(uuid()) @db.Uuid
+
+  // email：String，唯一
+  email String @unique
+
+  // passwordHash：String
+  // PostgreSQL 列名 password_hash
+  passwordHash String @map("password_hash")
+
+  // createdAt：DateTime
+  // 默认 now()
+  // 列名 created_at
+  // TIMESTAMPTZ(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // sessions：User 与 Session 的一对多关联
+  sessions Session[]
+
+  @@map("users")
+}
