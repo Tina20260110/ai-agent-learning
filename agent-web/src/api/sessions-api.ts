@@ -35,7 +35,7 @@ export function updateSession(
     sessionId: string,
     title: string,
 ) {
-    return apiRequest<UpdateSessionResponse>(`sessions/${sessionId}`, {
+    return apiRequest<UpdateSessionResponse>(`/sessions/${sessionId}`, {
         method: "PATCH",
         token,
         json: { title }

@@ -2,21 +2,29 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { login, getCurrentUser } from "../api/auth-api";
 import { getApiErrorMessage } from "../api/api-error-message";
-import { getSessions } from "../api/sessions-api";
+import { getSessions, updateSession } from "../api/sessions-api";
 import { useAgentUIStore } from "../store/useAgentUIStore";
 import { useAuthStore } from "../store/useAuthStore";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { sessionQueryKeys } from "../query/session-query-keys";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SessionSummary } from "../api/sessions-api";
 import { CreateSessionSmokePanel } from "./CreateSessionSmokePanel";
+
+type UpdateSessionInput = {
+    sessionId: string;
+    title: string;
+};
 
 export function AuthSmokePanel() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [status, setStatus] = useState("未登录");
     const [loading, setLoading] = useState(false);
+    const [editingSessionId, setEditingSessionId] =
+        useState<string | null>(null);
 
+    const [editTitle, setEditTitle] = useState("");
 
     const selectedSessionId = useAgentUIStore(
         (state) => state.selectedSessionId
@@ -148,6 +156,55 @@ export function AuthSmokePanel() {
         }
     }
 
+    function startEditing(session: SessionSummary) {
+        setEditingSessionId(session.sessionId);
+
+        setEditTitle(session.title);
+    }
+
+    function cancelEditing() {
+        setEditingSessionId(null);
+        setEditTitle("");
+    }
+
+    function handleSave() {
+        const title = editTitle.trim();
+
+        if (!editingSessionId || !title || updateMutation.isPending) return;
+
+        try {
+            updateMutation.mutate({title, sessionId: editingSessionId});
+        } catch {
+            getApiErrorMessage(updateMutation.error); 
+        }
+    }
+
+    const updateMutation = useMutation({
+        mutationFn: (variables: UpdateSessionInput) => {
+            if (!accessToken) {
+                throw new Error("用户尚未登录");
+            }
+
+            return updateSession(accessToken, variables.sessionId, variables.title);
+        },
+
+        retry: false,
+
+        // onSuccess 在 Task 4 实现
+        onSuccess: async () => {
+
+            await queryClient.invalidateQueries({
+                queryKey: sessionQueryKeys.list(authSessionId),
+                exact: true,
+            });
+            setEditingSessionId(null);
+            setEditTitle("");
+
+        },
+        
+
+    });
+
     return (
         <section>
             <h2>JWT 登录联调</h2>
@@ -227,6 +284,16 @@ export function AuthSmokePanel() {
                             >
                                 {session.title}（{session.runCount} Runs）
                             </button>
+                            <button type="button" onClick={() => startEditing(session)}>编辑</button>
+                            {editingSessionId === session.sessionId ?
+                                <>
+                                    <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)}></input>
+                                    <button type="button" disabled={!editTitle.trim() || updateMutation.isPending} onClick={() => handleSave()}>保存</button>
+                                    <button type="button" onClick={(() => cancelEditing())}>取消</button>
+                                </>
+                                : ""
+
+                            }
                         </li>
                     ))}
                 </ul>
@@ -254,7 +321,7 @@ export function AuthSmokePanel() {
                     accessToken={accessToken}
                     authSessionId={authSessionId}
                 />
-            )}Ï
+            )}
         </section>
     );
 }
