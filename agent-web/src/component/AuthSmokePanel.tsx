@@ -172,11 +172,7 @@ export function AuthSmokePanel() {
 
         if (!editingSessionId || !title || updateMutation.isPending) return;
 
-        try {
-            updateMutation.mutate({title, sessionId: editingSessionId});
-        } catch {
-            getApiErrorMessage(updateMutation.error); 
-        }
+        updateMutation.mutate({ title, sessionId: editingSessionId });
     }
 
     const updateMutation = useMutation({
@@ -192,7 +188,6 @@ export function AuthSmokePanel() {
 
         // onSuccess 在 Task 4 实现
         onSuccess: async () => {
-
             await queryClient.invalidateQueries({
                 queryKey: sessionQueryKeys.list(authSessionId),
                 exact: true,
@@ -201,7 +196,7 @@ export function AuthSmokePanel() {
             setEditTitle("");
 
         },
-        
+
 
     });
 
@@ -284,16 +279,19 @@ export function AuthSmokePanel() {
                             >
                                 {session.title}（{session.runCount} Runs）
                             </button>
-                            <button type="button" onClick={() => startEditing(session)}>编辑</button>
-                            {editingSessionId === session.sessionId ?
+                            <button disabled={updateMutation.isPending} type="button" onClick={() => startEditing(session)}>编辑</button>
+                            {editingSessionId === session.sessionId && (
                                 <>
-                                    <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)}></input>
+                                    <input maxLength={100} disabled={updateMutation.isPending} value={editTitle} onChange={(event) => setEditTitle(event.target.value)}></input>
                                     <button type="button" disabled={!editTitle.trim() || updateMutation.isPending} onClick={() => handleSave()}>保存</button>
-                                    <button type="button" onClick={(() => cancelEditing())}>取消</button>
+                                    <button type="button" disabled={updateMutation.isPending} onClick={(() => cancelEditing())}>取消</button>
                                 </>
-                                : ""
-
-                            }
+                            )}
+                            {updateMutation.isError && (
+                                        <p role="alert">
+                                            {getApiErrorMessage(updateMutation.error)}
+                                        </p>
+                                    )}
                         </li>
                     ))}
                 </ul>
