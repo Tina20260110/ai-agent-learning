@@ -71,10 +71,10 @@
 | `02-A` | `sessionQueryKeys`、`queryClient.getQueryData()`、`refetch()` | ✅ `[USER-VERIFIED]` 缓存有 11 项；读缓存不产生 GET；刷新产生 GET；Build/Lint 通过 |
 | `02-B` | `staleTime: 30_000`、`gcTime: 60_000`、焦点自动 Refetch | ✅ `[USER-VERIFIED]` A 30 秒内无额外 GET、B 30 秒后恢复焦点 GET、C 手动 Refetch GET；Build/Lint 通过 |
 | **`03-A`** | `useMutation` 创建 Session、POST、DB 复核 | ✅ **最近完成**：OPTIONS 204、POST 201、PostgreSQL 查询 1 条、`user_id` 与开发用户匹配、Build/Lint 通过；用户回答了两题 |
-| `03-B` | Mutation 成功后 `invalidateQueries`，同步列表 | ✅ `[FILE-REVIEWED]` `[USER-VERIFIED]` 验收通过 |
-| `04-A` | Session PATCH/DELETE，409/404/204 错误 | **未开始** |
-| `04-B` | 不同登录用户缓存隔离、退出清理旧用户 Query | **未开始** |
-| `05` | 综合验收、知识卡/复习资料 | **未开始** |
+| 03-B | invalidateQueries：创建成功后刷新列表 | ✅ 已完成 |
+| 04-A | Session PATCH / DELETE、404 / 409 / 204 | 🔄 进行中 |
+| 04-B | 登录身份切换、缓存隔离/清理 | ⏳ 未开始 |
+| 05 | Day 30 综合验收、知识卡/复习资料 | ⏳ 未开始 |
 
 ### Day 30 · Lesson 03-A 最新实证
 
@@ -124,9 +124,31 @@
 - `[FILE-REVIEWED]` GitHub `main` 分支相关代码。
 - `[USER-VERIFIED]` 浏览器行为与构建结果。
 
-下一节：
-Week 5 · Day 30 · Lesson 04-A  
-Session 更新与删除（PATCH / DELETE）
+### Day 30 · Lesson 04-A · Group A
+
+状态：✅ 验收通过
+
+实现：
+- updateSession API
+- PATCH Session 标题
+- useMutation
+- invalidateQueries
+- Pending 状态控制
+- 404 错误展示
+
+Git：
+- cdf1804
+- b11c33a
+
+验证：
+- PATCH 200
+- GET 200
+- PostgreSQL 更新正确
+- Build / Lint 通过
+
+思考题：已完成并通过 Review。
+
+下一阶段：Group B · DELETE Session 完整闭环。
 
 ## 3. **当前课程仍未完成的任务与思考题**
 

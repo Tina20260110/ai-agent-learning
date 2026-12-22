@@ -41,3 +41,13 @@ export function updateSession(
         json: { title }
     })
 }
+
+export function deleteSession(
+    token: string,
+    sessionId: string,
+): Promise<void> {
+    return apiRequest(`/sessions/${sessionId}`, {
+        method: "DELETE",
+        token,
+    })
+}

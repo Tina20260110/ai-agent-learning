@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { login, getCurrentUser } from "../api/auth-api";
 import { getApiErrorMessage } from "../api/api-error-message";
-import { getSessions, updateSession } from "../api/sessions-api";
+import { deleteSession, getSessions, updateSession } from "../api/sessions-api";
 import { useAgentUIStore } from "../store/useAgentUIStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -10,10 +10,15 @@ import { sessionQueryKeys } from "../query/session-query-keys";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SessionSummary } from "../api/sessions-api";
 import { CreateSessionSmokePanel } from "./CreateSessionSmokePanel";
+import { ApiError } from "../api/http-client";
 
 type UpdateSessionInput = {
     sessionId: string;
     title: string;
+};
+
+type DeleteSessionInput = {
+    sessionId: string;
 };
 
 export function AuthSmokePanel() {
@@ -25,6 +30,7 @@ export function AuthSmokePanel() {
         useState<string | null>(null);
 
     const [editTitle, setEditTitle] = useState("");
+    const [deletedSessionId, setDeletedSessionId] = useState<string | null>(null);
 
     const selectedSessionId = useAgentUIStore(
         (state) => state.selectedSessionId
@@ -175,6 +181,41 @@ export function AuthSmokePanel() {
         updateMutation.mutate({ title, sessionId: editingSessionId });
     }
 
+
+
+    const deleteMutation = useMutation({
+        mutationFn: (variables: DeleteSessionInput) => {
+            if (!accessToken) {
+                throw new Error("用户尚未登录");
+            }
+            return deleteSession(accessToken, variables.sessionId);
+        },
+
+        retry: false,
+
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({
+                queryKey: sessionQueryKeys.list(authSessionId),
+                exact: true,
+            });
+            if (deletedSessionId === selectedSessionId) {
+                selectSession(null);
+            }
+        }
+
+        // TODO 4：处理 onError
+    });
+
+    function handleDelete(session: SessionSummary): void {
+        if (deleteMutation.isPending) return;
+
+        if (window.confirm("确认要删除？")) {
+            deleteMutation.reset();
+            setDeletedSessionId(session.sessionId);
+            deleteMutation.mutate({ sessionId: session.sessionId });
+        }
+    }
+
     const updateMutation = useMutation({
         mutationFn: (variables: UpdateSessionInput) => {
             if (!accessToken) {
@@ -194,8 +235,9 @@ export function AuthSmokePanel() {
             });
             setEditingSessionId(null);
             setEditTitle("");
-
+            
         },
+        
 
 
     });
@@ -265,7 +307,17 @@ export function AuthSmokePanel() {
                             ? getApiErrorMessage(sessionsError)
                             : `成功加载 ${sessions.length} 个会话`}
             </p>
-
+            {updateMutation.isError && (
+                <p role="alert">
+                    {getApiErrorMessage(updateMutation.error)}
+                </p>
+            )}
+            {deleteMutation.isError 
+                ?deleteMutation.error instanceof ApiError && deleteMutation.error.status === 409 
+                    && <p>{deleteMutation.error.message}</p>
+                : <p>{getApiErrorMessage(deleteMutation.error)}</p>
+            }
+            
             {accessToken && !sessionsPending && !sessionsIsError && (
                 <ul>
                     {sessions.map((session) => (
@@ -287,11 +339,8 @@ export function AuthSmokePanel() {
                                     <button type="button" disabled={updateMutation.isPending} onClick={(() => cancelEditing())}>取消</button>
                                 </>
                             )}
-                            {updateMutation.isError && (
-                                        <p role="alert">
-                                            {getApiErrorMessage(updateMutation.error)}
-                                        </p>
-                                    )}
+                            <button disabled={deleteMutation.isPending} type="button" onClick={() => handleDelete(session)}>删除</button>
+
                         </li>
                     ))}
                 </ul>
