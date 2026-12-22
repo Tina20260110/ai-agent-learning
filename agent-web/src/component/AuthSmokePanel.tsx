@@ -193,12 +193,12 @@ export function AuthSmokePanel() {
 
         retry: false,
 
-        onSuccess: async () => {
+        onSuccess: async (_data, variables) => {
             await queryClient.invalidateQueries({
                 queryKey: sessionQueryKeys.list(authSessionId),
                 exact: true,
             });
-            if (deletedSessionId === selectedSessionId) {
+            if (selectedSessionId === variables.sessionId) {
                 selectSession(null);
             }
         }
@@ -235,7 +235,7 @@ export function AuthSmokePanel() {
             });
             setEditingSessionId(null);
             setEditTitle("");
-            
+
         },
         
 
@@ -313,9 +313,8 @@ export function AuthSmokePanel() {
                 </p>
             )}
             {deleteMutation.isError 
-                ?deleteMutation.error instanceof ApiError && deleteMutation.error.status === 409 
-                    && <p>{deleteMutation.error.message}</p>
-                : <p>{getApiErrorMessage(deleteMutation.error)}</p>
+                && (deleteMutation.error instanceof ApiError && deleteMutation.error.status === 409 
+                    ? <p>{deleteMutation.error.message}</p> : <p>{getApiErrorMessage(deleteMutation.error)}</p>)
             }
             
             {accessToken && !sessionsPending && !sessionsIsError && (
