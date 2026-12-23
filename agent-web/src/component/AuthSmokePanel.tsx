@@ -94,7 +94,7 @@ export function AuthSmokePanel() {
     async function clearSessionQueries(
         oldAuthSessionId: string | null,
     ) {
-
+        if (!oldAuthSessionId) return;
         const filters = {
             queryKey: sessionQueryKeys.list(oldAuthSessionId),
             exact: true,
@@ -165,13 +165,17 @@ export function AuthSmokePanel() {
 
     async function handleLogout() {
         // 防止重复认证操作
+        if (loading) return;
+        setLoading(true);
+        try {
+            // 调用并等待 resetAuthSession()
+            await resetAuthSession();
+        } finally {
+            // 更新退出状态
+            setStatus("已退出登录");
+            setLoading(false);
+        }
 
-        // 调用并等待 resetAuthSession()
-        await resetAuthSession();
-        // 更新退出状态
-
-
-        setStatus("已退出登录");
     }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
