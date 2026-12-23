@@ -30,7 +30,6 @@ export function AuthSmokePanel() {
         useState<string | null>(null);
 
     const [editTitle, setEditTitle] = useState("");
-    const [deletedSessionId, setDeletedSessionId] = useState<string | null>(null);
 
     const selectedSessionId = useAgentUIStore(
         (state) => state.selectedSessionId
@@ -74,6 +73,59 @@ export function AuthSmokePanel() {
         );
     }
 
+    function inspectAllSessionCaches() {
+        const caches = queryClient.getQueriesData<
+            SessionSummary[]
+        >({
+            queryKey: sessionQueryKeys.all,
+        });
+
+        const result = caches.map((item) => {
+            return {
+                queryKey: item[0],
+                sessionCount: item[1]?.length,
+            }
+        })
+
+        console.table(result);
+
+    }
+
+    async function clearSessionQueries(
+        oldAuthSessionId: string | null,
+    ) {
+
+        const filters = {
+            queryKey: sessionQueryKeys.list(oldAuthSessionId),
+            exact: true,
+        };
+        // 取消旧身份正在执行的查询。
+        await queryClient.cancelQueries(filters);
+        // 清除旧身份已经存在的查询缓存。
+        queryClient.removeQueries(filters);
+    }
+
+    // 认证结束函数
+    async function resetAuthSession() {
+        // 保存旧 authSessionId
+        const oldAuthSessionId =
+            useAuthStore.getState().authSessionId;
+        clearAuth();
+
+        // 清理 Zustand UI 选择
+        selectSession(null);
+
+        // 清理组件本地状态
+        setEditingSessionId(null);
+        setEditTitle("");
+        setCacheStatus("");
+        updateMutation.reset();
+        deleteMutation.reset();
+
+        // 清理旧 Query Cache
+        await clearSessionQueries(oldAuthSessionId);
+    }
+
     // 使用 useQuery 来管理会话状态
     // 这里使用 useQuery 来自动处理查询状态，如 pending、fetching、error 等
     // 解构 useQuery 返回的对象，获取属性并且 重命名属性名
@@ -111,10 +163,13 @@ export function AuthSmokePanel() {
 
 
 
-    function handleLogout() {
+    async function handleLogout() {
+        // 防止重复认证操作
 
-        clearAuth();
-        selectSession(null);
+        // 调用并等待 resetAuthSession()
+        await resetAuthSession();
+        // 更新退出状态
+
 
         setStatus("已退出登录");
     }
@@ -127,13 +182,13 @@ export function AuthSmokePanel() {
         setLoading(true);
         setStatus("正在登录...");
 
-        clearAuth();
-        selectSession(null);
 
         const submittedPassword = password;
         setPassword("");
 
         try {
+
+            await resetAuthSession();
             const result = await login({
                 email,
                 password: submittedPassword,
@@ -154,7 +209,7 @@ export function AuthSmokePanel() {
 
             setStatus("登录成功，/auth/me 返回 HTTP 200");
         } catch (error: unknown) {
-            clearAuth();
+            await resetAuthSession();
             setStatus(getApiErrorMessage(error));
 
         } finally {
@@ -202,8 +257,6 @@ export function AuthSmokePanel() {
                 selectSession(null);
             }
         }
-
-        // TODO 4：处理 onError
     });
 
     function handleDelete(session: SessionSummary): void {
@@ -211,7 +264,6 @@ export function AuthSmokePanel() {
 
         if (window.confirm("确认要删除？")) {
             deleteMutation.reset();
-            setDeletedSessionId(session.sessionId);
             deleteMutation.mutate({ sessionId: session.sessionId });
         }
     }
@@ -237,7 +289,7 @@ export function AuthSmokePanel() {
             setEditTitle("");
 
         },
-        
+
 
 
     });
@@ -295,6 +347,12 @@ export function AuthSmokePanel() {
             <button type="button" onClick={inspectSessionCache}>
                 查看 Session 缓存
             </button>
+            <button
+                type="button"
+                onClick={inspectAllSessionCaches}
+            >
+                查看全部 Session 缓存
+            </button>
 
             <p>{cacheStatus}</p>
 
@@ -312,11 +370,11 @@ export function AuthSmokePanel() {
                     {getApiErrorMessage(updateMutation.error)}
                 </p>
             )}
-            {deleteMutation.isError 
-                && (deleteMutation.error instanceof ApiError && deleteMutation.error.status === 409 
+            {deleteMutation.isError
+                && (deleteMutation.error instanceof ApiError && deleteMutation.error.status === 409
                     ? <p>{deleteMutation.error.message}</p> : <p>{getApiErrorMessage(deleteMutation.error)}</p>)
             }
-            
+
             {accessToken && !sessionsPending && !sessionsIsError && (
                 <ul>
                     {sessions.map((session) => (

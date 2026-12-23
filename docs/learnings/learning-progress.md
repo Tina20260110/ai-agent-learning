@@ -1,7 +1,9 @@
 # learning-progress.md — AI Agent Learning 当前学习进度与验收证据
 
-> **恢复位置**：**Week 5 · Day 30 · Lesson 04-A；Lesson 03-B 已由学习者完成并验收通过。**
-> **记录截止**：2026-12-16；Day 30 · Lesson 03-B 已完成验收，下一节为 04-A。
+> **恢复位置**：**Week 5 · Day 30**  
+> **Lesson 04-A 已完成并通过验收。**  
+> **下一节 Lesson 04-B，尚未开始。**
+> **记录截止**：2026-12-22；Day 30 · Lesson 04-A 已完成验收，下一节为 04-B。
 > **证据级别**：`[USER-VERIFIED]` 用户在原对话贴出命令、响应或明确“验收通过”；`[FILE-REVIEWED]` 已见源码附件/笔记；`[ASSIGNED]` 仅布置了题目；`[UNKNOWN]` 没有可确认的结果。不是实际登录用户机器复核或云端验证。
 
 ## 0. 进度一眼看懂
@@ -13,7 +15,7 @@
 | Week 3 | 主要功能已完成，收官逐条证据有空缺 | Run/Timeline/Zustand/Snapshot/Hydration、编辑重跑、Tool Retry 前端契约、Usage 缺失态与部分指标测试 | 真实服务端 Tool Retry；Day 21 全部清单的最终证据 |
 | Week 4 | 本地教学验收完成 | NestJS、Prisma/Postgres、JWT/Authz、双用户隔离、Docker/Compose/Volume/日志/限流 | 云端部署、并发强保证、生产安全/备份 |
 | Week 5 Day 29 | **完成** | CORS、JWT 前后端联调、Session GET、Auth/UI Store、请求竞态 | 正式 Workbench 全面接入后端 |
-| Week 5 Day 30 | **进行中** | TanStack Query 01-A/B、02-A/B、03-A 已通过；当前源码已出现 03-B 逻辑 | 03-B 学习验收 UNKNOWN；04-A/B、05 未开始 |
+| Week 5 Day 30 | **进行中** | TanStack Query 01-A/B、02-A/B、03-A/B、04-A 已通过 | 04-B、05 未开始 |
 | Week 6–12 | **未开始/证据 UNKNOWN** | 原计划存在 | 不得声称已完成任何交付/投递 |
 
 ## 1. 已掌握/已实践（按逐日线索）
@@ -72,7 +74,7 @@
 | `02-B` | `staleTime: 30_000`、`gcTime: 60_000`、焦点自动 Refetch | ✅ `[USER-VERIFIED]` A 30 秒内无额外 GET、B 30 秒后恢复焦点 GET、C 手动 Refetch GET；Build/Lint 通过 |
 | **`03-A`** | `useMutation` 创建 Session、POST、DB 复核 | ✅ **最近完成**：OPTIONS 204、POST 201、PostgreSQL 查询 1 条、`user_id` 与开发用户匹配、Build/Lint 通过；用户回答了两题 |
 | 03-B | invalidateQueries：创建成功后刷新列表 | ✅ 已完成 |
-| 04-A | Session PATCH / DELETE、404 / 409 / 204 | 🔄 进行中 |
+| 04-A | Session PATCH / DELETE、404 / 409 / 204 | ✅ 已完成（Group A、Group B） |
 | 04-B | 登录身份切换、缓存隔离/清理 | ⏳ 未开始 |
 | 05 | Day 30 综合验收、知识卡/复习资料 | ⏳ 未开始 |
 
@@ -150,6 +152,50 @@ Git：
 
 下一阶段：Group B · DELETE Session 完整闭环。
 
+### Day 30 · Lesson 04-A · Group B
+
+状态：✅ 验收通过  
+验收日期：2026-12-22
+
+实现：
+- `deleteSession` API 封装与 `Promise<void>`
+- HTTP 204 No Content 处理
+- DELETE `useMutation`
+- 删除确认与 Pending 状态控制
+- `invalidateQueries` 自动刷新 Session 列表
+- 使用 Mutation variables 获取删除目标
+- 删除后 `selectedSessionId` 清理逻辑
+- HTTP 404 / 409 错误展示
+
+Git：
+- `0ef1e9e`
+- `75ca1fa`
+
+验证：
+- `[USER-VERIFIED]` DELETE 204 → GET 200
+- `[USER-VERIFIED]` UI 自动更新
+- `[USER-VERIFIED]` PostgreSQL 删除成功
+- `[USER-VERIFIED]` 404 / 409 验证通过
+- `[USER-VERIFIED]` Build / Lint 通过
+- `[FILE-REVIEWED]` GitHub 源码 Review 通过
+
+思考题：
+- HTTP 204 与 `Promise<void>`
+- Query Cache 与 Zustand 的职责边界
+- DELETE 检查与执行之间的 TOCTOU 竞态
+
+已知技术债：
+- 清理冗余 `deletedSessionId` State
+- 异步回调中的状态快照风险
+- 登录身份切换期间 Mutation 隔离
+- 后端删除操作的并发一致性
+
+Lesson 04-A 整体验收通过。
+
+下一节：
+Week 5 · Day 30 · Lesson 04-B  
+登录身份切换、缓存隔离与清理
+
 ## 3. **当前课程仍未完成的任务与思考题**
 
 **03-A**：按当前可见验收已完成；没有新的未回答思考题，也不要让学习者重复提交同样验收。
@@ -164,7 +210,7 @@ Git：
 - 本轮复现：前端 tests 26/26、lint、build 通过；后端 build/lint 通过，后端 test 因 5 个 smoke spec 未提供 Nest 依赖而失败；根 typecheck 因 `console` 与 `lib` 配置不匹配而失败。
 - 未启动 API、Docker 或数据库；没有新增 HTTP/SQL 验收证据。
 
-**后续 04-A/B/05**：按 roadmap 保持待开始；不要越级直接实现。
+**后续 04-B/05**：按 roadmap 保持待开始；不要越级直接实现。
 
 ## 4. 待解决问题 / 已知技术债（不是本次作业）
 
@@ -186,11 +232,11 @@ Git：
 ## 5. 下一次开始学习时的恢复检查表
 
 1. **先阅读**：`learning-roadmap.md`、本文件、`project-context.md`、`learning-guidelines.md`。
-2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 04-A`；说明 03-B 已通过的实现和验收事实。
+2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 04-B`；说明 04-A 已通过的实现和验收事实。
 3. **只核实真实仓库**：`git status --short`, `git log -1 --oneline`；查看 `agent-web/src/api/sessions-api.ts`、`src/component/CreateSessionSmokePanel.tsx`、`src/query/session-query-keys.ts`、`src/query/query-client.ts`、`src/store/useAuthStore.ts`、`src/component/AuthSmokePanel.tsx`、`src/main.tsx`。具体相对路径以 Git 目录为准。
 4. **不打印凭据**：不要输出 `.env` 全文、JWT、密码、DB URL 明文；查看 API Base URL 可只显示 host/port。
-5. **确认后才开课**：先按既定 Day 30 大纲说本节学习目的、前置条件、任务，再分步推进；不重做 03-A。
-6. 继续学习时进入 `Week 5 · Day 30 · Lesson 04-A`，不要重复执行 03-B。
+5. **确认后才开课**：先按既定 Day 30 大纲说本节学习目的、前置条件、任务，再分步推进；不重做 03-A 或 04-A。
+6. 继续学习时进入 `Week 5 · Day 30 · Lesson 04-B`，不要重复执行已验收的 04-A。
 
 ## 6. 参照资料
 
