@@ -11,8 +11,12 @@ type CreateSessionInput = {
     title: string;
     authSessionId: string;
 };
+type Props = {
+    authSessionId: string;
+};
 
-export function CreateSessionSmokePanel() {
+
+export function CreateSessionSmokePanel({authSessionId}: Props) {
     const [title, setTitle] = useState("");
     const queryClient = useQueryClient();
 
@@ -51,7 +55,7 @@ export function CreateSessionSmokePanel() {
         
         const newTitle = title.trim();
 
-        if (!newTitle || createMutation.isPending || !auth.authSessionId) {
+        if (!newTitle || createMutation.isPending || !auth.authSessionId || auth.authSessionId !== authSessionId) {
             return;
         }
         // 触发创建 Session 请求

@@ -242,7 +242,10 @@ export function AuthSmokePanel() {
         const title = editTitle.trim();
         const auth = useAuthStore.getState();
 
-        if (!editingSessionId || !title || updateMutation.isPending || !auth.authSessionId) return;
+        if (!editingSessionId
+            || !title || updateMutation.isPending
+            || !auth.authSessionId ||
+            auth.authSessionId !== authSessionId) return;
         updateMutation.reset();
         updateMutation.mutate({ title, sessionId: editingSessionId, authSessionId: auth.authSessionId });
     }
@@ -262,7 +265,7 @@ export function AuthSmokePanel() {
         retry: false,
 
         onSuccess: async (_data, variables) => {
-            if(!isCurrentAuthSession(variables.authSessionId)) return;
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
             await queryClient.invalidateQueries({
                 queryKey: sessionQueryKeys.list(variables.authSessionId),
                 exact: true,
@@ -275,15 +278,18 @@ export function AuthSmokePanel() {
     });
 
     function handleDelete(session: SessionSummary): void {
+        if (deleteMutation.isPending) return;
+
+        if (!window.confirm("确认要删除？")) return;
         const auth = useAuthStore.getState();
 
-        if (deleteMutation.isPending || !auth.authSessionId) return;
+        if (!auth.authSessionId || auth.authSessionId !== authSessionId) return;
 
-        if (window.confirm("确认要删除？")) {
-            deleteMutation.reset();
-            deleteMutation.mutate({ sessionId: session.sessionId, authSessionId: auth.authSessionId });
-        }
+        deleteMutation.reset();
+        deleteMutation.mutate({ sessionId: session.sessionId, authSessionId: auth.authSessionId });
+        
     }
+    
 
     const updateMutation = useMutation({
         mutationFn: (variables: UpdateSessionInput) => {
@@ -299,7 +305,7 @@ export function AuthSmokePanel() {
 
         retry: false,
 
-        onSuccess: async (_data,variables) => {
+        onSuccess: async (_data, variables) => {
             if (!isCurrentAuthSession(variables.authSessionId)) return
             await queryClient.invalidateQueries({
                 queryKey: sessionQueryKeys.list(variables.authSessionId),
@@ -443,7 +449,7 @@ export function AuthSmokePanel() {
             {accessToken && authSessionId && (
                 <CreateSessionSmokePanel
                     key={authSessionId} // 保证切换登录周期后，表单组件能重新创建
-                    
+                    authSessionId={authSessionId}
                 />
             )}
         </section>
