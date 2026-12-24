@@ -1,9 +1,11 @@
 # learning-progress.md — AI Agent Learning 当前学习进度与验收证据
 
-> **恢复位置**：**Week 5 · Day 30**  
-> **Lesson 04-A 已完成并通过验收。**  
-> **下一节 Lesson 04-B，尚未开始。**
-> **记录截止**：2026-12-22；Day 30 · Lesson 04-A 已完成验收，下一节为 04-B。
+> **恢复位置**：**Week 5 · Day 30**
+>
+> **Lesson 04-B 已完成并通过整体验收。**
+>
+> **下一节 Lesson 05，尚未开始。**
+> **记录截止**：2026-12-24；Day 30 · Lesson 04-B 已完成验收，下一节为 05。
 > **证据级别**：`[USER-VERIFIED]` 用户在原对话贴出命令、响应或明确“验收通过”；`[FILE-REVIEWED]` 已见源码附件/笔记；`[ASSIGNED]` 仅布置了题目；`[UNKNOWN]` 没有可确认的结果。不是实际登录用户机器复核或云端验证。
 
 ## 0. 进度一眼看懂
@@ -15,7 +17,7 @@
 | Week 3 | 主要功能已完成，收官逐条证据有空缺 | Run/Timeline/Zustand/Snapshot/Hydration、编辑重跑、Tool Retry 前端契约、Usage 缺失态与部分指标测试 | 真实服务端 Tool Retry；Day 21 全部清单的最终证据 |
 | Week 4 | 本地教学验收完成 | NestJS、Prisma/Postgres、JWT/Authz、双用户隔离、Docker/Compose/Volume/日志/限流 | 云端部署、并发强保证、生产安全/备份 |
 | Week 5 Day 29 | **完成** | CORS、JWT 前后端联调、Session GET、Auth/UI Store、请求竞态 | 正式 Workbench 全面接入后端 |
-| Week 5 Day 30 | **进行中** | TanStack Query 01-A/B、02-A/B、03-A/B、04-A 已通过 | 04-B、05 未开始 |
+| Week 5 Day 30 | **进行中** | TanStack Query 01-A/B、02-A/B、03-A/B、04-A/B 已通过 | 05 未开始 |
 | Week 6–12 | **未开始/证据 UNKNOWN** | 原计划存在 | 不得声称已完成任何交付/投递 |
 
 ## 1. 已掌握/已实践（按逐日线索）
@@ -75,7 +77,7 @@
 | **`03-A`** | `useMutation` 创建 Session、POST、DB 复核 | ✅ **最近完成**：OPTIONS 204、POST 201、PostgreSQL 查询 1 条、`user_id` 与开发用户匹配、Build/Lint 通过；用户回答了两题 |
 | 03-B | invalidateQueries：创建成功后刷新列表 | ✅ 已完成 |
 | 04-A | Session PATCH / DELETE、404 / 409 / 204 | ✅ 已完成（Group A、Group B） |
-| 04-B | 登录身份切换、缓存隔离/清理 | ⏳ 未开始 |
+| 04-B | 登录身份切换、缓存隔离/清理 | ✅ 已完成 |
 | 05 | Day 30 综合验收、知识卡/复习资料 | ⏳ 未开始 |
 
 ### Day 30 · Lesson 03-A 最新实证
@@ -196,6 +198,77 @@ Lesson 04-A 整体验收通过。
 Week 5 · Day 30 · Lesson 04-B  
 登录身份切换、缓存隔离与清理
 
+### Day 30 · Lesson 04-B
+
+状态：✅ 整体验收通过
+
+验收日期：2026-12-24
+
+#### Group A：Query Cache 与认证清理
+
+实现：
+- `getQueriesData` 缓存观察
+- `cancelQueries` 取消旧身份查询
+- `removeQueries` 精确移除旧身份缓存
+- `resetAuthSession` 统一认证清理
+- Logout / Login 基础互斥控制
+- Zustand、React State、Mutation Observer 状态重置
+
+Git：
+- `3062b05`
+- `1be478a`
+
+验证：
+- `[USER-VERIFIED]` 实验 A–E 全部通过
+- `[USER-VERIFIED]` Build / Lint 通过
+- `[FILE-REVIEWED]` 源码 Review 通过
+
+#### Group B：Mutation 身份隔离与异步竞态
+
+实现：
+- POST / PATCH / DELETE 身份快照
+- Event Handler 身份比较
+- `mutationFn` Token 与认证周期校验
+- 身份失效时抛出 Error
+- 使用 `variables.authSessionId` 定位 Query Key
+- `onSuccess` await 前后身份二次校验
+- Zustand `getState()` 实时读取选中状态
+- POST 组件 `key` 与 `authSessionId` Props 隔离
+
+Git：
+- `1f6f1f8`
+- `9b26880`
+- `0bc8a35`
+
+验证：
+- `[USER-VERIFIED]` 实验 F–J 全部通过
+- `[USER-VERIFIED]` POST / PATCH / DELETE 回归通过
+- `[USER-VERIFIED]` Build / Lint 通过
+- `[FILE-REVIEWED]` 源码 Review 通过
+
+思考题：
+- `gcTime` 与主动缓存清理
+- 旧认证周期 ID 保存时机
+- Query 取消与服务端写入的区别
+- Snapshot 与 Live State
+- await 前后身份校验
+- Stale Closure
+- `mutationFn` throw 与 `onSuccess` return 的语义
+
+全部思考题已完成 Review。
+
+已知边界：
+- 客户端身份隔离不替代服务端授权
+- 退出登录不能保证撤销已发送的写入
+- `Mutation.reset` 不等于取消请求或清空全部 Mutation Cache
+- 尚未实现生产级全局认证生命周期管理
+
+Lesson 04-B 整体验收通过。
+
+下一节：Week 5 · Day 30 · Lesson 05
+
+Day 30 综合验收、知识卡与复习资料
+
 ## 3. **当前课程仍未完成的任务与思考题**
 
 **03-A**：按当前可见验收已完成；没有新的未回答思考题，也不要让学习者重复提交同样验收。
@@ -210,7 +283,7 @@ Week 5 · Day 30 · Lesson 04-B
 - 本轮复现：前端 tests 26/26、lint、build 通过；后端 build/lint 通过，后端 test 因 5 个 smoke spec 未提供 Nest 依赖而失败；根 typecheck 因 `console` 与 `lib` 配置不匹配而失败。
 - 未启动 API、Docker 或数据库；没有新增 HTTP/SQL 验收证据。
 
-**后续 04-B/05**：按 roadmap 保持待开始；不要越级直接实现。
+**后续 05**：按 roadmap 保持待开始；不要越级直接实现。
 
 ## 4. 待解决问题 / 已知技术债（不是本次作业）
 
@@ -232,11 +305,11 @@ Week 5 · Day 30 · Lesson 04-B
 ## 5. 下一次开始学习时的恢复检查表
 
 1. **先阅读**：`learning-roadmap.md`、本文件、`project-context.md`、`learning-guidelines.md`。
-2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 04-B`；说明 04-A 已通过的实现和验收事实。
+2. **先报告**：当前路线位置是 `Week 5 · Day 30 · Lesson 05`；说明 04-B 已通过的实现和验收事实。
 3. **只核实真实仓库**：`git status --short`, `git log -1 --oneline`；查看 `agent-web/src/api/sessions-api.ts`、`src/component/CreateSessionSmokePanel.tsx`、`src/query/session-query-keys.ts`、`src/query/query-client.ts`、`src/store/useAuthStore.ts`、`src/component/AuthSmokePanel.tsx`、`src/main.tsx`。具体相对路径以 Git 目录为准。
 4. **不打印凭据**：不要输出 `.env` 全文、JWT、密码、DB URL 明文；查看 API Base URL 可只显示 host/port。
-5. **确认后才开课**：先按既定 Day 30 大纲说本节学习目的、前置条件、任务，再分步推进；不重做 03-A 或 04-A。
-6. 继续学习时进入 `Week 5 · Day 30 · Lesson 04-B`，不要重复执行已验收的 04-A。
+5. **确认后才开课**：先按既定 Day 30 大纲说本节学习目的、前置条件、任务，再分步推进；不重做已验收的 03-A、03-B 或 04-A/B。
+6. 继续学习时进入 `Week 5 · Day 30 · Lesson 05`，不要重复执行已验收的 04-B。
 
 ## 6. 参照资料
 
