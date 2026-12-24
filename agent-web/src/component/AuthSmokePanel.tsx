@@ -240,11 +240,11 @@ export function AuthSmokePanel() {
 
     function handleSave() {
         const title = editTitle.trim();
-        const authSessionId = useAuthStore.getState().authSessionId;
+        const auth = useAuthStore.getState();
 
-        if (!editingSessionId || !title || updateMutation.isPending || !authSessionId) return;
+        if (!editingSessionId || !title || updateMutation.isPending || !auth.authSessionId) return;
         updateMutation.reset();
-        updateMutation.mutate({ title, sessionId: editingSessionId, authSessionId });
+        updateMutation.mutate({ title, sessionId: editingSessionId, authSessionId: auth.authSessionId });
     }
 
 
@@ -255,7 +255,7 @@ export function AuthSmokePanel() {
             if (!auth.accessToken || !auth.authSessionId) {
                 throw new Error("用户尚未登录");
             }
-            if (auth.authSessionId !== variables.authSessionId) return;
+            if (auth.authSessionId !== variables.authSessionId) throw new Error("认证周期已失效");
             return deleteSession(auth.accessToken, variables.sessionId);
         },
 
@@ -264,7 +264,7 @@ export function AuthSmokePanel() {
         onSuccess: async (_data, variables) => {
             if(!isCurrentAuthSession(variables.authSessionId)) return;
             await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(authSessionId),
+                queryKey: sessionQueryKeys.list(variables.authSessionId),
                 exact: true,
             });
             const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
@@ -275,13 +275,13 @@ export function AuthSmokePanel() {
     });
 
     function handleDelete(session: SessionSummary): void {
-        const authSessionId = useAuthStore.getState().authSessionId;
+        const auth = useAuthStore.getState();
 
-        if (deleteMutation.isPending || !authSessionId) return;
+        if (deleteMutation.isPending || !auth.authSessionId) return;
 
         if (window.confirm("确认要删除？")) {
             deleteMutation.reset();
-            deleteMutation.mutate({ sessionId: session.sessionId, authSessionId });
+            deleteMutation.mutate({ sessionId: session.sessionId, authSessionId: auth.authSessionId });
         }
     }
 
@@ -291,7 +291,9 @@ export function AuthSmokePanel() {
             if (!auth.accessToken || !auth.authSessionId) {
                 throw new Error("用户尚未登录");
             }
-            if (auth.authSessionId !== variables.authSessionId) return;
+            if (auth.authSessionId !== variables.authSessionId) {
+                throw new Error("认证周期已失效");
+            }
             return updateSession(auth.accessToken, variables.sessionId, variables.title);
         },
 
@@ -300,7 +302,7 @@ export function AuthSmokePanel() {
         onSuccess: async (_data,variables) => {
             if (!isCurrentAuthSession(variables.authSessionId)) return
             await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(authSessionId),
+                queryKey: sessionQueryKeys.list(variables.authSessionId),
                 exact: true,
             });
             if (!isCurrentAuthSession(variables.authSessionId)) return;
@@ -441,8 +443,7 @@ export function AuthSmokePanel() {
             {accessToken && authSessionId && (
                 <CreateSessionSmokePanel
                     key={authSessionId} // 保证切换登录周期后，表单组件能重新创建
-                    accessToken={accessToken}
-                    authSessionId={authSessionId}
+                    
                 />
             )}
         </section>

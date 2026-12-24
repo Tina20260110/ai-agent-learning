@@ -7,16 +7,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKeys } from "../query/session-query-keys";
 import { useAuthStore } from "../store/useAuthStore";
 
-type Props = {
-    accessToken: string;
-    authSessionId: string;
-};
 type CreateSessionInput = {
     title: string;
     authSessionId: string;
 };
 
-export function CreateSessionSmokePanel({ accessToken, authSessionId }: Props) {
+export function CreateSessionSmokePanel() {
     const [title, setTitle] = useState("");
     const queryClient = useQueryClient();
 
@@ -28,8 +24,7 @@ export function CreateSessionSmokePanel({ accessToken, authSessionId }: Props) {
     const createMutation = useMutation({
         mutationFn: (variables: CreateSessionInput) => {
             const auth = useAuthStore.getState();
-            if (!auth.accessToken || !auth.authSessionId) return;
-            if (auth.authSessionId !== variables.authSessionId) return;
+            if (!auth.accessToken || !auth.authSessionId || auth.authSessionId !== variables.authSessionId) throw new Error("认证周期已失效");
             return createSession(auth.accessToken, variables.title)
         },
 
@@ -52,14 +47,15 @@ export function CreateSessionSmokePanel({ accessToken, authSessionId }: Props) {
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
+        const auth = useAuthStore.getState();
+        
         const newTitle = title.trim();
 
-        if (!newTitle || createMutation.isPending) {
+        if (!newTitle || createMutation.isPending || !auth.authSessionId) {
             return;
         }
         // 触发创建 Session 请求
-        createMutation.mutate({ title: newTitle, authSessionId });
+        createMutation.mutate({ title: newTitle, authSessionId: auth.authSessionId });
     }
 
     return (
