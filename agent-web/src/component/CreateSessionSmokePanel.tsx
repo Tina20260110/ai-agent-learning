@@ -5,9 +5,14 @@ import { createSession } from "../api/sessions-api";
 import { getApiErrorMessage } from "../api/api-error-message";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKeys } from "../query/session-query-keys";
+import { useAuthStore } from "../store/useAuthStore";
 
 type Props = {
     accessToken: string;
+    authSessionId: string;
+};
+type CreateSessionInput = {
+    title: string;
     authSessionId: string;
 };
 
@@ -15,21 +20,32 @@ export function CreateSessionSmokePanel({ accessToken, authSessionId }: Props) {
     const [title, setTitle] = useState("");
     const queryClient = useQueryClient();
 
+    function isCurrentAuthSession(
+        expectedAuthSessionId: string,
+    ): boolean {
+        return expectedAuthSessionId === useAuthStore.getState().authSessionId;
+    }
     const createMutation = useMutation({
-        mutationFn: (newTitle: string) =>
-            createSession(accessToken, newTitle),
+        mutationFn: (variables: CreateSessionInput) => {
+            const auth = useAuthStore.getState();
+            if (!auth.accessToken || !auth.authSessionId) return;
+            if (auth.authSessionId !== variables.authSessionId) return;
+            return createSession(auth.accessToken, variables.title)
+        },
 
         // 本节暂不自动重试写入请求
         retry: false,
 
-        onSuccess: async() => {
+        onSuccess: async(_data,variables) => {
+            if(!isCurrentAuthSession(variables.authSessionId)) return;
+            
             // 让当前登录周期的 Session 列表缓存失效
             // 活动中的 Query 会重新获取最新数据
             await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(authSessionId),
+                queryKey: sessionQueryKeys.list(variables.authSessionId),
                 exact: true,
             });
-
+            if(!isCurrentAuthSession(variables.authSessionId)) return;
             setTitle("");
         },
     });
@@ -43,7 +59,7 @@ export function CreateSessionSmokePanel({ accessToken, authSessionId }: Props) {
             return;
         }
         // 触发创建 Session 请求
-        createMutation.mutate(newTitle);
+        createMutation.mutate({ title: newTitle, authSessionId });
     }
 
     return (

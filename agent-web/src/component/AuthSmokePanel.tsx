@@ -15,10 +15,12 @@ import { ApiError } from "../api/http-client";
 type UpdateSessionInput = {
     sessionId: string;
     title: string;
+    authSessionId: string;
 };
 
 type DeleteSessionInput = {
     sessionId: string;
+    authSessionId: string;
 };
 
 export function AuthSmokePanel() {
@@ -126,6 +128,12 @@ export function AuthSmokePanel() {
         await clearSessionQueries(oldAuthSessionId);
     }
 
+    function isCurrentAuthSession(
+        expectedAuthSessionId: string,
+    ): boolean {
+        return expectedAuthSessionId === useAuthStore.getState().authSessionId;
+    }
+
     // 使用 useQuery 来管理会话状态
     // 这里使用 useQuery 来自动处理查询状态，如 pending、fetching、error 等
     // 解构 useQuery 返回的对象，获取属性并且 重命名属性名
@@ -160,9 +168,6 @@ export function AuthSmokePanel() {
         refetchOnWindowFocus: true, // 当窗口获得焦点时，重新请求数据
     });
 
-
-
-
     async function handleLogout() {
         // 防止重复认证操作
         if (loading) return;
@@ -170,9 +175,10 @@ export function AuthSmokePanel() {
         try {
             // 调用并等待 resetAuthSession()
             await resetAuthSession();
-        } finally {
+
             // 更新退出状态
             setStatus("已退出登录");
+        } finally {
             setLoading(false);
         }
 
@@ -234,61 +240,70 @@ export function AuthSmokePanel() {
 
     function handleSave() {
         const title = editTitle.trim();
+        const authSessionId = useAuthStore.getState().authSessionId;
 
-        if (!editingSessionId || !title || updateMutation.isPending) return;
-
-        updateMutation.mutate({ title, sessionId: editingSessionId });
+        if (!editingSessionId || !title || updateMutation.isPending || !authSessionId) return;
+        updateMutation.reset();
+        updateMutation.mutate({ title, sessionId: editingSessionId, authSessionId });
     }
 
 
 
     const deleteMutation = useMutation({
         mutationFn: (variables: DeleteSessionInput) => {
-            if (!accessToken) {
+            const auth = useAuthStore.getState();
+            if (!auth.accessToken || !auth.authSessionId) {
                 throw new Error("用户尚未登录");
             }
-            return deleteSession(accessToken, variables.sessionId);
+            if (auth.authSessionId !== variables.authSessionId) return;
+            return deleteSession(auth.accessToken, variables.sessionId);
         },
 
         retry: false,
 
         onSuccess: async (_data, variables) => {
+            if(!isCurrentAuthSession(variables.authSessionId)) return;
             await queryClient.invalidateQueries({
                 queryKey: sessionQueryKeys.list(authSessionId),
                 exact: true,
             });
-            if (selectedSessionId === variables.sessionId) {
+            const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
+            if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
                 selectSession(null);
             }
         }
     });
 
     function handleDelete(session: SessionSummary): void {
-        if (deleteMutation.isPending) return;
+        const authSessionId = useAuthStore.getState().authSessionId;
+
+        if (deleteMutation.isPending || !authSessionId) return;
 
         if (window.confirm("确认要删除？")) {
             deleteMutation.reset();
-            deleteMutation.mutate({ sessionId: session.sessionId });
+            deleteMutation.mutate({ sessionId: session.sessionId, authSessionId });
         }
     }
 
     const updateMutation = useMutation({
         mutationFn: (variables: UpdateSessionInput) => {
-            if (!accessToken) {
+            const auth = useAuthStore.getState();
+            if (!auth.accessToken || !auth.authSessionId) {
                 throw new Error("用户尚未登录");
             }
-
-            return updateSession(accessToken, variables.sessionId, variables.title);
+            if (auth.authSessionId !== variables.authSessionId) return;
+            return updateSession(auth.accessToken, variables.sessionId, variables.title);
         },
 
         retry: false,
 
-        // onSuccess 在 Task 4 实现
-        onSuccess: async () => {
+        onSuccess: async (_data,variables) => {
+            if (!isCurrentAuthSession(variables.authSessionId)) return
             await queryClient.invalidateQueries({
                 queryKey: sessionQueryKeys.list(authSessionId),
                 exact: true,
             });
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
             setEditingSessionId(null);
             setEditTitle("");
 
