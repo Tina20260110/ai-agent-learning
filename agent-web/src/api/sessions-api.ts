@@ -6,6 +6,25 @@ export type SessionSummary = {
     createdAt: string;
     runCount: number;
 };
+export type AgentRunSummary = {
+    runId: string;
+    question: string;
+    // agent-workbench-api/prisma/migrations/20261120090435_init_sessions_agent_runs/migration.sql 已经约束
+    status: 'pending' |
+        'running' |
+        'paused' |
+        'completed' |
+        'failed' |
+        'cancelled' |
+        'interrupted'
+};
+
+export type SessionDetail = Pick<
+    SessionSummary,
+    "title" | "sessionId" | "runCount"
+> & {
+    runs: AgentRunSummary[]
+};
 
 export type UpdateSessionResponse = Pick<
     SessionSummary,
@@ -14,6 +33,17 @@ export type UpdateSessionResponse = Pick<
 
 export function getSessions(token: string, signal?: AbortSignal,) {
     return apiRequest<SessionSummary[]>("/sessions", {
+        token,
+        signal,
+    });
+}
+
+export function getSessionDetail(
+    token: string,
+    sessionId: string,
+    signal?: AbortSignal,
+) {
+    return apiRequest<SessionDetail>(`/sessions/${sessionId}`, {
         token,
         signal,
     });
