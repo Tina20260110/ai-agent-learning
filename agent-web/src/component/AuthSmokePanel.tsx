@@ -192,9 +192,16 @@ export function AuthSmokePanel() {
     });
 
 
-    // TODO 1：确认 Session Detail 属于当前 Session
-    // TODO 2：使用 runs.some() 检查 selectedRunId
-    const isSelectedRunInSession = sessionDetailQuery?.data?.runs?.some((run) => run.runId === selectedRunId)
+    // 确认 Session Detail 属于当前 Session
+    // 使用 runs.some() 检查 selectedRunId
+    const isSelectedRunInSession = Boolean(
+        selectedSessionId &&
+        selectedRunId &&
+        sessionDetailQuery.data?.sessionId === selectedSessionId &&
+        sessionDetailQuery.data.runs.some(
+            (run) => run.runId === selectedRunId
+        )
+    );
 
     const runDetailQuery = useQuery({
         queryKey: runQueryKeys.detail(
@@ -238,8 +245,6 @@ export function AuthSmokePanel() {
         enabled: Boolean(
             accessToken &&
             authSessionId &&
-            selectedSessionId &&
-            selectedRunId &&
             isSelectedRunInSession
         ),
 
@@ -388,36 +393,6 @@ export function AuthSmokePanel() {
 
         retry: false,
 
-        // onSuccess: async (_data, variables) => {
-        //     if (!isCurrentAuthSession(variables.authSessionId)) return;
-        //     const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
-
-        //     if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
-        //         selectSession(null);
-        //     }
-
-        //     await queryClient.cancelQueries({
-        //         queryKey: sessionQueryKeys.detail(
-        //             variables.authSessionId,
-        //             variables.sessionId,
-        //         ),
-        //         exact: true,
-        //     });
-        //     if (!isCurrentAuthSession(variables.authSessionId)) return;
-        //     queryClient.removeQueries({
-        //         queryKey: sessionQueryKeys.detail(
-        //             variables.authSessionId,
-        //             variables.sessionId,
-        //         ),
-        //         exact: true,
-        //     })
-        //     await queryClient.invalidateQueries({
-        //         queryKey: sessionQueryKeys.list(variables.authSessionId),
-        //         exact: true,
-        //     });
-
-
-        // },
         onSuccess: async (_data, variables) => {
             // 保留原有身份校验
 
@@ -692,6 +667,7 @@ export function AuthSmokePanel() {
                 !accessToken ? "请先登录" :
                     !selectedSessionId ? "请选择一个 Session" :
                         !selectedRunId ? "请选择一个 Run" :
+                        isSelectedRunInSession &&
                             (
                                 <section>
                                     <p>AgentRun detail</p>
