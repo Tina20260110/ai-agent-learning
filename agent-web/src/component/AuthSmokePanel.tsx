@@ -83,10 +83,10 @@ export function AuthSmokePanel() {
             queryKey: authQueryKeys.all,
         });
 
-        const result = caches.map((item) => {
+        const result = caches.map(([queryKey, data]) => {
             return {
-                queryKey: item[0],
-                hasData: item !== undefined,
+                queryKey,
+                hasData: data !== undefined,
             }
         })
 
