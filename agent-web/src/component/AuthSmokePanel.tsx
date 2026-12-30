@@ -191,6 +191,11 @@ export function AuthSmokePanel() {
         refetchOnWindowFocus: true,
     });
 
+
+    // TODO 1：确认 Session Detail 属于当前 Session
+    // TODO 2：使用 runs.some() 检查 selectedRunId
+    const isSelectedRunInSession = sessionDetailQuery?.data?.runs?.some((run) => run.runId === selectedRunId)
+
     const runDetailQuery = useQuery({
         queryKey: runQueryKeys.detail(
             authSessionId,
@@ -213,7 +218,7 @@ export function AuthSmokePanel() {
                 throw new Error("认证周期已失效");
             }
             if (!querySessionId || !queryRunId) {
-                throw new Error("")
+                throw new Error("AgentRun Detail Query Key 无效")
             }
             // 调用 getRunDetail() 并传递 AbortSignal。
             const result = await getRunDetail(
@@ -234,7 +239,8 @@ export function AuthSmokePanel() {
             accessToken &&
             authSessionId &&
             selectedSessionId &&
-            selectedRunId,
+            selectedRunId &&
+            isSelectedRunInSession
         ),
 
         retry: false,
@@ -449,8 +455,11 @@ export function AuthSmokePanel() {
 
             // 移除所属 Run 缓存
             queryClient.removeQueries(runFilters)
-            // 保留原有 Session List invalidation
-            await queryClient.invalidateQueries(sessionFilters);
+            // 保留原有 Session List invalidation 删除一个后，Session list 缓存失效
+            await queryClient.invalidateQueries({
+                queryKey: sessionQueryKeys.list(variables.authSessionId),
+                exact: true,
+            });
         },
     });
 
@@ -645,7 +654,9 @@ export function AuthSmokePanel() {
                                     <ul>
                                         {sessionDetailQuery.data.runs.map((run) => (
                                             <li key={run.runId}>
-                                                <button aria-pressed={selectedRunId === run.runId} onClick={() => selectRun(run.runId)}>
+                                                <button type="button" disabled={deleteMutation.isPending &&
+                                                    deleteMutation.variables?.sessionId === selectedSessionId}
+                                                    aria-pressed={selectedRunId === run.runId} onClick={() => selectRun(run.runId)}>
                                                     <p>Run: {run.runId}</p>
                                                     <p>Question: {run.question}</p>
                                                     <p>Status: {run.status}</p>
@@ -686,10 +697,11 @@ export function AuthSmokePanel() {
                                     <p>AgentRun detail</p>
                                     {runDetailQuery.data && (
                                         <>
-                                            <p>Run ID</p>
+                                            <p>Run ID: {runDetailQuery.data.runId}</p>
                                             <p>Session ID: {runDetailQuery.data.sessionId}</p>
                                             <p>Created At: {runDetailQuery.data?.createdAt}</p>
                                             <p>Question: {runDetailQuery.data?.question}</p>
+                                            <p>Status: {runDetailQuery.data?.status}</p>
                                         </>
                                     )}
                                     {runDetailQuery.isError && (
