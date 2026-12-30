@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { login, getCurrentUser } from "../api/auth-api";
 import { getApiErrorMessage } from "../api/api-error-message";
-import { deleteSession, getSessions, updateSession } from "../api/sessions-api";
+import { deleteSession, getSessions, updateSession, getSessionDetail } from "../api/sessions-api";
 import { useAgentUIStore } from "../store/useAgentUIStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { SessionSummary } from "../api/sessions-api";
 import { CreateSessionSmokePanel } from "./CreateSessionSmokePanel";
 import { ApiError } from "../api/http-client";
+import { authQueryKeys } from "../query/auth-query-keys";
 
 type UpdateSessionInput = {
     sessionId: string;
@@ -75,17 +76,17 @@ export function AuthSmokePanel() {
         );
     }
 
-    function inspectAllSessionCaches() {
+    function inspectAllPrivateCaches() {
         const caches = queryClient.getQueriesData<
-            SessionSummary[]
+            unknown
         >({
-            queryKey: sessionQueryKeys.all,
+            queryKey: sessionQueryKeys.all(authSessionId),
         });
 
         const result = caches.map((item) => {
             return {
                 queryKey: item[0],
-                sessionCount: item[1]?.length,
+                hasData: item !== undefined,
             }
         })
 
@@ -93,12 +94,12 @@ export function AuthSmokePanel() {
 
     }
 
-    async function clearSessionQueries(
+    async function clearPrivateQueries(
         oldAuthSessionId: string | null,
     ) {
         if (!oldAuthSessionId) return;
         const filters = {
-            queryKey: sessionQueryKeys.list(oldAuthSessionId),
+            queryKey: authQueryKeys.scope(oldAuthSessionId),
             exact: true,
         };
         // 取消旧身份正在执行的查询。
@@ -125,7 +126,7 @@ export function AuthSmokePanel() {
         deleteMutation.reset();
 
         // 清理旧 Query Cache
-        await clearSessionQueries(oldAuthSessionId);
+        await clearPrivateQueries(oldAuthSessionId);
     }
 
     function isCurrentAuthSession(
@@ -133,6 +134,58 @@ export function AuthSmokePanel() {
     ): boolean {
         return expectedAuthSessionId === useAuthStore.getState().authSessionId;
     }
+
+    // Query: 管理单个查询的数据和生命周期
+    const sessionDetailQuery = useQuery({
+        queryKey: sessionQueryKeys.detail(
+            authSessionId,
+            selectedSessionId,
+        ),
+
+        queryFn: ({ signal, queryKey }) => {
+            // 从 queryKey 获取本次查询的认证周期和 Session ID。请求参数直接来源于缓存身份
+            const [, queryAuthSessionId, queryType, querySessionId] = queryKey;
+
+            if (
+                queryType !== "detail" ||
+                typeof queryAuthSessionId !== "string" ||
+                typeof querySessionId !== "string" ||
+                !querySessionId
+            ) {
+                throw new Error("Session Detail Query Key 无效");
+            }
+
+            // 读取最新认证状态，避免使用闭包中的旧 Token。
+            const auth = useAuthStore.getState();
+
+            // 检查 Token、认证周期和 Session ID。
+            if (!auth.accessToken) {
+                throw new Error("用户尚未登录");
+            }
+
+            if (auth.authSessionId !== queryAuthSessionId) {
+                throw new Error("认证周期已失效");
+            }
+
+            // 调用 getSessionDetail() 并传递 AbortSignal。
+            return getSessionDetail(
+                auth.accessToken,
+                querySessionId,
+                signal,
+            );
+        },
+
+        enabled: Boolean(
+            accessToken &&
+            authSessionId &&
+            selectedSessionId,
+        ),
+
+        retry: false,
+        staleTime: 30_000,
+        gcTime: 60_000,
+        refetchOnWindowFocus: true,
+    });
 
     // 使用 useQuery 来管理会话状态
     // 这里使用 useQuery 来自动处理查询状态，如 pending、fetching、error 等
@@ -266,10 +319,25 @@ export function AuthSmokePanel() {
 
         onSuccess: async (_data, variables) => {
             if (!isCurrentAuthSession(variables.authSessionId)) return;
-            await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(variables.authSessionId),
+            await queryClient.cancelQueries({
+                queryKey: sessionQueryKeys.detail(
+                    variables.authSessionId,
+                    variables.sessionId,
+                ),
                 exact: true,
             });
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
+            await queryClient.invalidateQueries({
+                    queryKey: sessionQueryKeys.list(variables.authSessionId),
+                    exact: true,
+                });
+            queryClient.removeQueries({
+                queryKey: sessionQueryKeys.detail(
+                    variables.authSessionId,
+                    variables.sessionId,
+                ),
+                exact: true,
+            })
             const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
             if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
                 selectSession(null);
@@ -287,9 +355,9 @@ export function AuthSmokePanel() {
 
         deleteMutation.reset();
         deleteMutation.mutate({ sessionId: session.sessionId, authSessionId: auth.authSessionId });
-        
+
     }
-    
+
 
     const updateMutation = useMutation({
         mutationFn: (variables: UpdateSessionInput) => {
@@ -305,21 +373,34 @@ export function AuthSmokePanel() {
 
         retry: false,
 
+
         onSuccess: async (_data, variables) => {
-            if (!isCurrentAuthSession(variables.authSessionId)) return
-            await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(variables.authSessionId),
-                exact: true,
-            });
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: sessionQueryKeys.list(
+                        variables.authSessionId
+                    ),
+                    exact: true,
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: sessionQueryKeys.detail(
+                        variables.authSessionId,
+                        variables.sessionId,
+                    ),
+                    exact: true,
+                }),
+            ]);
+
             if (!isCurrentAuthSession(variables.authSessionId)) return;
             setEditingSessionId(null);
             setEditTitle("");
-
         },
 
 
-
     });
+
+
 
     return (
         <section>
@@ -376,9 +457,9 @@ export function AuthSmokePanel() {
             </button>
             <button
                 type="button"
-                onClick={inspectAllSessionCaches}
+                onClick={inspectAllPrivateCaches}
             >
-                查看全部 Session 缓存
+                查看全部私有缓存
             </button>
 
             <p>{cacheStatus}</p>
@@ -411,6 +492,7 @@ export function AuthSmokePanel() {
                                 aria-pressed={
                                     selectedSessionId === session.sessionId
                                 }
+                                disabled={deleteMutation.isPending}
                                 onClick={() => selectSession(session.sessionId)}
                             >
                                 {session.title}（{session.runCount} Runs）
@@ -424,10 +506,37 @@ export function AuthSmokePanel() {
                                 </>
                             )}
                             <button disabled={deleteMutation.isPending} type="button" onClick={() => handleDelete(session)}>删除</button>
-
                         </li>
                     ))}
                 </ul>
+            )}
+            {selectedSessionId && (
+                <section>
+                    <h3>Session Detail</h3>
+                    {sessionDetailQuery.isPending && <p>正在加载详情...</p>}
+                    {sessionDetailQuery.isError && (
+                        <p role="alert">
+                            {getApiErrorMessage(sessionDetailQuery.error)}
+                        </p>
+                    )}
+                    {sessionDetailQuery.data && (
+                        <>
+                            <p>
+                                {sessionDetailQuery.data.title}（
+                                {sessionDetailQuery.data.runCount} Runs）
+                            </p>
+                            <ul>
+                                {sessionDetailQuery.data.runs.map((run) => (
+                                    <li key={run.runId}>
+                                        <p>Run: {run.runId}</p>
+                                        <p>Question: {run.question}</p>
+                                        <p>Status: {run.status}</p>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                </section>
             )}
             {accessToken && (
                 <div>

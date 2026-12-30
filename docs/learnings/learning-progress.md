@@ -1,11 +1,11 @@
 # learning-progress.md — AI Agent Learning 当前学习进度与验收证据
 
-> **恢复位置**：**Week 5 · Day 30**
+> **恢复位置**：**Week 5 · Day 31 · Lesson 01-B**
 >
-> **Lesson 05 已完成并通过整体验收。**
+> **Lesson 01-A 已完成并通过验收。**
 >
-> **下一阶段 Day 31，详细课程编号待确认。**
-> **记录截止**：2026-12-25；Day 30 全部 Lesson 已完成验收。
+> **下一节：关联查询与私有缓存管理。**
+> **记录截止**：2026-12-28；Day 31 · Lesson 01-A 已完成验收。
 > **证据级别**：`[USER-VERIFIED]` 用户在原对话贴出命令、响应或明确“验收通过”；`[FILE-REVIEWED]` 已见源码附件/笔记；`[ASSIGNED]` 仅布置了题目；`[UNKNOWN]` 没有可确认的结果。不是实际登录用户机器复核或云端验证。
 
 ## 0. 进度一眼看懂
@@ -17,7 +17,8 @@
 | Week 3 | 主要功能已完成，收官逐条证据有空缺 | Run/Timeline/Zustand/Snapshot/Hydration、编辑重跑、Tool Retry 前端契约、Usage 缺失态与部分指标测试 | 真实服务端 Tool Retry；Day 21 全部清单的最终证据 |
 | Week 4 | 本地教学验收完成 | NestJS、Prisma/Postgres、JWT/Authz、双用户隔离、Docker/Compose/Volume/日志/限流 | 云端部署、并发强保证、生产安全/备份 |
 | Week 5 Day 29 | **完成** | CORS、JWT 前后端联调、Session GET、Auth/UI Store、请求竞态 | 正式 Workbench 全面接入后端 |
-| Week 5 Day 30 | **完成** | TanStack Query 01-A/B、02-A/B、03-A/B、04-A/B、05 综合验收已通过 | Day 31 详细课程编号待确认 |
+| Week 5 Day 30 | **完成** | TanStack Query 01-A/B、02-A/B、03-A/B、04-A/B、05 综合验收已通过 | Day 31 课程进行中 |
+| Week 5 Day 31 | **进行中** | Lesson 01-A Session Detail API 与数据契约已通过验收 | Lesson 01-B 尚未开始 |
 | Week 6–12 | **未开始/证据 UNKNOWN** | 原计划存在 | 不得声称已完成任何交付/投递 |
 
 ## 1. 已掌握/已实践（按逐日线索）
@@ -309,7 +310,43 @@ Day 30 综合验收、知识卡与复习资料
 - 统一 Query Key、Mutation 和 SSE 生命周期管理
 
 Day 30 全部 Lesson 已完成并通过验收。
-Day 31 详细课程编号待确认。
+
+### Day 31 · Lesson 01-A
+
+主题：Session Detail API 与数据契约
+
+状态：✅ 验收通过
+
+验收日期：2026-12-28
+
+实现：
+- `AgentRunSummary` 类型
+- 基于 PostgreSQL CHECK 约束的 `status` 联合类型
+- 使用 `Pick` 与交叉类型定义 `SessionDetail`
+- `getSessionDetail()` API 封装
+- `AbortSignal` 向 HTTP Client 传递
+
+Git：
+- `928f010`
+
+验证：
+- `[USER-VERIFIED]` 包含 Run 的 Session 查询成功
+- `[USER-VERIFIED]` 空 Run 列表查询成功
+- `[USER-VERIFIED]` 404 不存在验证通过
+- `[USER-VERIFIED]` 404 跨用户访问验证通过
+- `[USER-VERIFIED]` Build / Lint 通过
+- `[FILE-REVIEWED]` 源码及 Migration Review 通过
+
+思考题：
+- TypeScript 与 Zod 运行时校验的区别
+- 后端授权与前端缓存隔离的职责边界
+
+两道思考题通过 Review。
+
+下一节：
+Day 31 · Lesson 01-B
+
+关联查询与私有缓存管理
 
 ## 3. **当前课程仍未完成的任务与思考题**
 
@@ -327,7 +364,9 @@ Day 31 详细课程编号待确认。
 
 **Day 30**：全部 Lesson 已完成并通过验收；不要重复执行 01-A 至 05。
 
-**后续 Day 31**：详细课程编号待确认；开始前先核对 roadmap 与最新学习上下文。
+**Day 31 · Lesson 01-A**：已完成并通过验收；不要重复执行。
+
+**下一节 Day 31 · Lesson 01-B**：关联查询与私有缓存管理，尚未开始。
 
 ## 4. 待解决问题 / 已知技术债（不是本次作业）
 
@@ -349,11 +388,11 @@ Day 31 详细课程编号待确认。
 ## 5. 下一次开始学习时的恢复检查表
 
 1. **先阅读**：`learning-roadmap.md`、本文件、`project-context.md`、`learning-guidelines.md`。
-2. **先报告**：Day 30 已全部完成；当前进入 Day 31，详细课程编号待确认。
+2. **先报告**：Day 30 已全部完成；当前为 `Week 5 · Day 31 · Lesson 01-B`，Lesson 01-A 已通过验收。
 3. **只核实真实仓库**：`git status --short`, `git log -1 --oneline`；查看 `agent-web/src/api/sessions-api.ts`、`src/component/CreateSessionSmokePanel.tsx`、`src/query/session-query-keys.ts`、`src/query/query-client.ts`、`src/store/useAuthStore.ts`、`src/component/AuthSmokePanel.tsx`、`src/main.tsx`。具体相对路径以 Git 目录为准。
 4. **不打印凭据**：不要输出 `.env` 全文、JWT、密码、DB URL 明文；查看 API Base URL 可只显示 host/port。
-5. **确认后才开课**：先确认 Day 31 的课程编号、目标和前置条件，再分步推进；不重做 Day 30 已验收内容。
-6. 继续学习时进入 Day 31；详细 Lesson 编号待确认。
+5. **确认后才开课**：先按既定 Day 31 · Lesson 01-B 目标说明学习目的、前置条件和任务，再分步推进；不重做 Day 30 或 Lesson 01-A。
+6. 继续学习时进入 `Day 31 · Lesson 01-B`：关联查询与私有缓存管理。
 
 ## 6. 参照资料
 
