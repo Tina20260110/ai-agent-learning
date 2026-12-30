@@ -522,7 +522,7 @@ export function AuthSmokePanel() {
                     ))}
                 </ul>
             )}
-            {selectedSessionId && (
+            {selectedSessionId ? (
                 <section>
                     <h3>Session Detail</h3>
                     {sessionDetailQuery.isPending && <p>正在加载详情...</p>}
@@ -549,7 +549,7 @@ export function AuthSmokePanel() {
                         </>
                     )}
                 </section>
-            )}
+            ) : <p>请选择一个 Session</p> }
             {accessToken && (
                 <div>
                     <p>数据状态：{sessionsStale ? "Stale" : "Fresh"}</p>
