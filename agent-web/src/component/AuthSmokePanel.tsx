@@ -80,7 +80,7 @@ export function AuthSmokePanel() {
         const caches = queryClient.getQueriesData<
             unknown
         >({
-            queryKey: sessionQueryKeys.all(authSessionId),
+            queryKey: authQueryKeys.all,
         });
 
         const result = caches.map((item) => {
@@ -100,7 +100,7 @@ export function AuthSmokePanel() {
         if (!oldAuthSessionId) return;
         const filters = {
             queryKey: authQueryKeys.scope(oldAuthSessionId),
-            exact: true,
+            // exact: true, 表示精确匹配
         };
         // 取消旧身份正在执行的查询。
         await queryClient.cancelQueries(filters);
@@ -144,7 +144,7 @@ export function AuthSmokePanel() {
 
         queryFn: ({ signal, queryKey }) => {
             // 从 queryKey 获取本次查询的认证周期和 Session ID。请求参数直接来源于缓存身份
-            const [, queryAuthSessionId, queryType, querySessionId] = queryKey;
+            const [, queryAuthSessionId, , queryType, querySessionId] = queryKey;
 
             if (
                 queryType !== "detail" ||
@@ -203,13 +203,22 @@ export function AuthSmokePanel() {
         // queryKey 用于唯一标识查询，当 queryKey 变化时，查询将重新执行
         queryKey: sessionQueryKeys.list(authSessionId),
 
-        // queryFn 是查询函数，用于获取数据
-        queryFn: ({ signal }) => {
-            if (!accessToken) {
+        // 是查询函数，用于获取数据
+        queryFn: ({ signal, queryKey }) => {
+            const [, queryAuthSessionId] = queryKey;
+             // 读取最新认证状态，避免使用闭包中的旧 Token。
+            const auth = useAuthStore.getState();
+
+            // 检查 Token、认证周期和 Session ID。
+            if (!auth.accessToken) {
                 throw new Error("用户尚未登录");
             }
 
-            return getSessions(accessToken, signal);
+            if (auth.authSessionId !== queryAuthSessionId) {
+                throw new Error("认证周期已失效");
+            }
+
+            return getSessions(auth.accessToken, signal);
         },
         // enabled 用于控制是否执行查询，未登录时不执行请求
         enabled: Boolean(accessToken && authSessionId),
@@ -319,6 +328,11 @@ export function AuthSmokePanel() {
 
         onSuccess: async (_data, variables) => {
             if (!isCurrentAuthSession(variables.authSessionId)) return;
+            const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
+
+            if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
+                selectSession(null);
+            }
             await queryClient.cancelQueries({
                 queryKey: sessionQueryKeys.detail(
                     variables.authSessionId,
@@ -327,10 +341,6 @@ export function AuthSmokePanel() {
                 exact: true,
             });
             if (!isCurrentAuthSession(variables.authSessionId)) return;
-            await queryClient.invalidateQueries({
-                    queryKey: sessionQueryKeys.list(variables.authSessionId),
-                    exact: true,
-                });
             queryClient.removeQueries({
                 queryKey: sessionQueryKeys.detail(
                     variables.authSessionId,
@@ -338,10 +348,12 @@ export function AuthSmokePanel() {
                 ),
                 exact: true,
             })
-            const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
-            if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
-                selectSession(null);
-            }
+            await queryClient.invalidateQueries({
+                queryKey: sessionQueryKeys.list(variables.authSessionId),
+                exact: true,
+            });
+            
+
         }
     });
 
@@ -492,7 +504,7 @@ export function AuthSmokePanel() {
                                 aria-pressed={
                                     selectedSessionId === session.sessionId
                                 }
-                                disabled={deleteMutation.isPending}
+                                disabled={deleteMutation.isPending && deleteMutation.variables?.sessionId === session.sessionId}
                                 onClick={() => selectSession(session.sessionId)}
                             >
                                 {session.title}（{session.runCount} Runs）
