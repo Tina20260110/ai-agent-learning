@@ -206,7 +206,7 @@ export function AuthSmokePanel() {
         // 是查询函数，用于获取数据
         queryFn: ({ signal, queryKey }) => {
             const [, queryAuthSessionId] = queryKey;
-             // 读取最新认证状态，避免使用闭包中的旧 Token。
+            // 读取最新认证状态，避免使用闭包中的旧 Token。
             const auth = useAuthStore.getState();
 
             // 检查 Token、认证周期和 Session ID。
@@ -352,7 +352,7 @@ export function AuthSmokePanel() {
                 queryKey: sessionQueryKeys.list(variables.authSessionId),
                 exact: true,
             });
-            
+
 
         }
     });
@@ -522,34 +522,36 @@ export function AuthSmokePanel() {
                     ))}
                 </ul>
             )}
-            {selectedSessionId ? (
-                <section>
-                    <h3>Session Detail</h3>
-                    {sessionDetailQuery.isPending && <p>正在加载详情...</p>}
-                    {sessionDetailQuery.isError && (
-                        <p role="alert">
-                            {getApiErrorMessage(sessionDetailQuery.error)}
-                        </p>
-                    )}
-                    {sessionDetailQuery.data && (
-                        <>
-                            <p>
-                                {sessionDetailQuery.data.title}（
-                                {sessionDetailQuery.data.runCount} Runs）
+            {!accessToken
+                ? "请先登录" : selectedSessionId ? (
+                    <section>
+                        <h3>Session Detail</h3>
+                        {sessionDetailQuery.isPending && <p>正在加载详情...</p>}
+                        {sessionDetailQuery.isError && (
+                            <p role="alert">
+                                {getApiErrorMessage(sessionDetailQuery.error)}
                             </p>
-                            <ul>
-                                {sessionDetailQuery.data.runs.map((run) => (
-                                    <li key={run.runId}>
-                                        <p>Run: {run.runId}</p>
-                                        <p>Question: {run.question}</p>
-                                        <p>Status: {run.status}</p>
-                                    </li>
-                                ))}
-                            </ul>
-                        </>
-                    )}
-                </section>
-            ) : <p>请选择一个 Session</p> }
+                        )}
+                        {sessionDetailQuery.data && (
+                            <>
+                                <p>
+                                    {sessionDetailQuery.data.title}（
+                                    {sessionDetailQuery.data.runCount} Runs）
+                                </p>
+                                {sessionDetailQuery.data.runCount === 0 ? <p>暂无运行记录</p> :
+                                    <ul>
+                                        {sessionDetailQuery.data.runs.map((run) => (
+                                            <li key={run.runId}>
+                                                <p>Run: {run.runId}</p>
+                                                <p>Question: {run.question}</p>
+                                                <p>Status: {run.status}</p>
+                                            </li>
+                                        ))}
+                                    </ul>}
+                            </>
+                        )}
+                    </section>
+                ) : <p>请选择一个 Session</p>}
             {accessToken && (
                 <div>
                     <p>数据状态：{sessionsStale ? "Stale" : "Fresh"}</p>
