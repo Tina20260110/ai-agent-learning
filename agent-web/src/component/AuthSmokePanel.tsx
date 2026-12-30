@@ -12,6 +12,8 @@ import type { SessionSummary } from "../api/sessions-api";
 import { CreateSessionSmokePanel } from "./CreateSessionSmokePanel";
 import { ApiError } from "../api/http-client";
 import { authQueryKeys } from "../query/auth-query-keys";
+import { runQueryKeys } from "../query/run-query-keys";
+import { getRunDetail } from "../api/runs-api";
 
 type UpdateSessionInput = {
     sessionId: string;
@@ -41,6 +43,8 @@ export function AuthSmokePanel() {
     const selectSession = useAgentUIStore(
         (state) => state.selectSession
     );
+    const selectedRunId = useAgentUIStore((state) => state.selectedRunId);
+    const selectRun = useAgentUIStore((state) => state.selectRun);
 
     const accessToken = useAuthStore((state) => state.accessToken);
 
@@ -179,6 +183,58 @@ export function AuthSmokePanel() {
             accessToken &&
             authSessionId &&
             selectedSessionId,
+        ),
+
+        retry: false,
+        staleTime: 30_000,
+        gcTime: 60_000,
+        refetchOnWindowFocus: true,
+    });
+
+    const runDetailQuery = useQuery({
+        queryKey: runQueryKeys.detail(
+            authSessionId,
+            selectedSessionId,
+            selectedRunId,
+        ),
+
+        queryFn: async ({ signal, queryKey }) => {
+            // 解构预期认证周期、Session ID、Run ID
+            const [, queryAuthSessionId, , , querySessionId, queryRunId] = queryKey;
+            // 读取实时 Auth Store
+            const auth = useAuthStore.getState();
+
+            // 检查 Token、认证周期与资源 ID
+            if (!auth.accessToken) {
+                throw new Error("用户尚未登录");
+            }
+
+            if (auth.authSessionId !== queryAuthSessionId) {
+                throw new Error("认证周期已失效");
+            }
+            if (!querySessionId || !queryRunId) {
+                throw new Error("")
+            }
+            // 调用 getRunDetail() 并传递 AbortSignal。
+            const result = await getRunDetail(
+                auth.accessToken,
+                queryRunId,
+                signal,
+            );
+            if (
+                result.sessionId !== querySessionId ||
+                result.runId !== queryRunId
+            ) {
+                throw new Error("AgentRun 资源归属不匹配");
+            }
+            return result;
+        },
+
+        enabled: Boolean(
+            accessToken &&
+            authSessionId &&
+            selectedSessionId &&
+            selectedRunId,
         ),
 
         retry: false,
@@ -326,35 +382,76 @@ export function AuthSmokePanel() {
 
         retry: false,
 
+        // onSuccess: async (_data, variables) => {
+        //     if (!isCurrentAuthSession(variables.authSessionId)) return;
+        //     const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
+
+        //     if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
+        //         selectSession(null);
+        //     }
+
+        //     await queryClient.cancelQueries({
+        //         queryKey: sessionQueryKeys.detail(
+        //             variables.authSessionId,
+        //             variables.sessionId,
+        //         ),
+        //         exact: true,
+        //     });
+        //     if (!isCurrentAuthSession(variables.authSessionId)) return;
+        //     queryClient.removeQueries({
+        //         queryKey: sessionQueryKeys.detail(
+        //             variables.authSessionId,
+        //             variables.sessionId,
+        //         ),
+        //         exact: true,
+        //     })
+        //     await queryClient.invalidateQueries({
+        //         queryKey: sessionQueryKeys.list(variables.authSessionId),
+        //         exact: true,
+        //     });
+
+
+        // },
         onSuccess: async (_data, variables) => {
+            // 保留原有身份校验
+
+            // 保留原有最新选择判断及 selectSession(null)
             if (!isCurrentAuthSession(variables.authSessionId)) return;
             const selectedSessionId = useAgentUIStore.getState().selectedSessionId;
 
             if (selectedSessionId === variables.sessionId && isCurrentAuthSession(variables.authSessionId)) {
                 selectSession(null);
             }
-            await queryClient.cancelQueries({
+            const sessionFilters = {
                 queryKey: sessionQueryKeys.detail(
                     variables.authSessionId,
                     variables.sessionId,
                 ),
                 exact: true,
-            });
+            };
+
+            const runFilters = {
+                queryKey: runQueryKeys.bySession(
+                    variables.authSessionId,
+                    variables.sessionId,
+                ),
+            };
+
+            await Promise.all([
+                queryClient.cancelQueries(sessionFilters),
+                // 取消所属 Run 查询
+                queryClient.cancelQueries(runFilters),
+            ]);
+
+            // 重新校验认证周期
             if (!isCurrentAuthSession(variables.authSessionId)) return;
-            queryClient.removeQueries({
-                queryKey: sessionQueryKeys.detail(
-                    variables.authSessionId,
-                    variables.sessionId,
-                ),
-                exact: true,
-            })
-            await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(variables.authSessionId),
-                exact: true,
-            });
+            queryClient.removeQueries(sessionFilters);
 
-
-        }
+            // 移除所属 Run 缓存
+            queryClient.removeQueries(runFilters)
+            // 保留原有 Session List invalidation
+            await queryClient.invalidateQueries(sessionFilters);
+        },
     });
 
     function handleDelete(session: SessionSummary): void {
@@ -473,6 +570,12 @@ export function AuthSmokePanel() {
             >
                 查看全部私有缓存
             </button>
+            {accessToken && authSessionId && (
+                <CreateSessionSmokePanel
+                    key={authSessionId} // 保证切换登录周期后，表单组件能重新创建
+                    authSessionId={authSessionId}
+                />
+            )}
 
             <p>{cacheStatus}</p>
 
@@ -542,9 +645,11 @@ export function AuthSmokePanel() {
                                     <ul>
                                         {sessionDetailQuery.data.runs.map((run) => (
                                             <li key={run.runId}>
-                                                <p>Run: {run.runId}</p>
-                                                <p>Question: {run.question}</p>
-                                                <p>Status: {run.status}</p>
+                                                <button aria-pressed={selectedRunId === run.runId} onClick={() => selectRun(run.runId)}>
+                                                    <p>Run: {run.runId}</p>
+                                                    <p>Question: {run.question}</p>
+                                                    <p>Status: {run.status}</p>
+                                                </button>
                                             </li>
                                         ))}
                                     </ul>}
@@ -569,12 +674,37 @@ export function AuthSmokePanel() {
                     </p>
                 </div>
             )}
-            {accessToken && authSessionId && (
-                <CreateSessionSmokePanel
-                    key={authSessionId} // 保证切换登录周期后，表单组件能重新创建
-                    authSessionId={authSessionId}
-                />
-            )}
+
+
+            {
+                // 未登录、未选择 Session、未选择 Run、Loading、Error 和 Success。
+                !accessToken ? "请先登录" :
+                    !selectedSessionId ? "请选择一个 Session" :
+                        !selectedRunId ? "请选择一个 Run" :
+                            (
+                                <section>
+                                    <p>AgentRun detail</p>
+                                    {runDetailQuery.data && (
+                                        <>
+                                            <p>Run ID</p>
+                                            <p>Session ID: {runDetailQuery.data.sessionId}</p>
+                                            <p>Created At: {runDetailQuery.data?.createdAt}</p>
+                                            <p>Question: {runDetailQuery.data?.question}</p>
+                                        </>
+                                    )}
+                                    {runDetailQuery.isError && (
+                                        <p role="alert">
+                                            {getApiErrorMessage(runDetailQuery.error)}
+                                        </p>
+                                    )}
+                                    {
+                                        runDetailQuery.isPending && <p>正在加载..</p>
+                                    }
+                                </section>
+                            )
+            }
+
+
         </section>
     );
 }

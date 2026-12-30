@@ -94,6 +94,29 @@
 
 **每周任务全部完成之后**：生成一份 **Week N 周 Markdown 回顾复习手册**，包括周目标、已验收、技术决策、故障、知识弱点、未完成和下周依赖。**不是到周末就自动声称周目标全部完成**。
 
+### 7.1 学习记录更新频率与内容边界
+
+从现在开始，学习记录按以下规则维护：
+
+| 文档 | 更新规则 |
+|---|---|
+| `learning-progress.md` | 每天全部课程验收后统一更新 |
+| `learning-roadmap.md` | 学习路线或课程安排发生变化时更新 |
+| `project-context.md` | 重要架构、技术决策、API 契约发生变化时更新 |
+| `learning-guidelines.md` | 教学方式或验收规则发生变化时更新 |
+| 每日知识卡、复习手册 | 每天学习结束后生成 |
+
+每节 Lesson 仍然独立验收，但不再生成冗长的进度更新内容。每日进度只保留：
+
+- 课程完成情况
+- 核心产出
+- 关键 Commit
+- 验收证据
+- 未解决问题
+- 下一学习断点
+
+Lesson 级别的详细实现过程、思考题 Review 和故障复盘，优先写入当天知识卡或复习手册；`learning-progress.md` 只保留能够帮助新会话恢复上下文的摘要信息。
+
 历史资料例如：
 - `Week1_Day7_Knowledge_Card.md` 与 `Week1_Day7_Core_Notes.md`
 - `Week2_Day11_Knowledge_Card.md` 与 `Week2_Day11_Core_Notes.md`
