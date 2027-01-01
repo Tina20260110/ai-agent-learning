@@ -9,6 +9,11 @@ export type AgentRunDetail = AgentRunSummary & {
 
 export type CreateRunResponse = Pick<AgentRunDetail, "runId" | "sessionId" | "question" | "status">;
 
+export type CancelRunResponse = {
+    runId: string;
+    status: "cancelled"
+};
+
 export function getRunDetail(
     token: string,
     runId: string,
@@ -31,5 +36,15 @@ export function createRun(
         json: {
             question,
         },
+    })
+}
+
+export function cancelRun(
+    token: string,
+    runId: string,
+) {
+    return apiRequest<CancelRunResponse>(`/runs/${runId}/cancel`, {
+        token,
+        method: "POST",
     })
 }

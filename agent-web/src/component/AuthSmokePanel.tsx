@@ -8,12 +8,12 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { sessionQueryKeys } from "../query/session-query-keys";
 import { useQueryClient } from "@tanstack/react-query";
-import type { SessionSummary } from "../api/sessions-api";
+import type { SessionDetail, SessionSummary } from "../api/sessions-api";
 import { CreateSessionSmokePanel } from "./CreateSessionSmokePanel";
 import { ApiError } from "../api/http-client";
 import { authQueryKeys } from "../query/auth-query-keys";
 import { runQueryKeys } from "../query/run-query-keys";
-import { getRunDetail } from "../api/runs-api";
+import { cancelRun, getRunDetail, type AgentRunDetail } from "../api/runs-api";
 import { isCurrentAuthSession } from "../utils/utils";
 import { CreateRunSmokePanel } from "./CreateRunSmokePanel";
 
@@ -26,6 +26,12 @@ type UpdateSessionInput = {
 type DeleteSessionInput = {
     sessionId: string;
     authSessionId: string;
+};
+
+type CancelRunInput = {
+    authSessionId: string;
+    sessionId: string;
+    runId: string;
 };
 
 export function AuthSmokePanel() {
@@ -130,6 +136,7 @@ export function AuthSmokePanel() {
         setCacheStatus("");
         updateMutation.reset();
         deleteMutation.reset();
+        cancelRunMutation.reset();
 
         // 清理旧 Query Cache
         await clearPrivateQueries(oldAuthSessionId);
@@ -489,6 +496,167 @@ export function AuthSmokePanel() {
 
     });
 
+    const cancelRunMutation = useMutation({
+        mutationFn: (variables: CancelRunInput) => {
+            const auth = useAuthStore.getState();
+            if (!auth.accessToken || !auth.authSessionId) {
+                throw new Error("用户尚未登录");
+            }
+            if (auth.authSessionId !== variables.authSessionId) {
+                throw new Error("认证周期已失效");
+            }
+            return cancelRun(auth.accessToken, variables.runId);
+        },
+
+        retry: false,
+
+        onSuccess: async (result, variables) => {
+            // 校验认证周期
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
+            // 确认 result.runId 和 status 符合预期
+            if (result.runId !== variables.runId || result.status !== "cancelled") return;
+
+            const runDetailKey = runQueryKeys.detail(
+                variables.authSessionId,
+                variables.sessionId,
+                variables.runId,
+            );
+
+            const sessionDetailKey = sessionQueryKeys.detail(
+                variables.authSessionId,
+                variables.sessionId,
+            );
+
+            await Promise.all([
+                queryClient.cancelQueries({
+                    queryKey: runDetailKey,
+                    exact: true,
+                }),
+                queryClient.cancelQueries({
+                    queryKey: sessionDetailKey,
+                    exact: true,
+                }),]);
+
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
+
+            queryClient.setQueryData<AgentRunDetail>(
+                runDetailKey,
+                (oldData) => {
+                    return {
+                        ...oldData,
+                        status: "cancelled"
+                    }
+                }
+            );
+            queryClient.setQueryData<SessionDetail>(
+                sessionDetailKey,
+                (oldData) => {
+                    if (!oldData) return undefined;
+
+                    return {
+                        ...oldData,
+
+                        runs: oldData.runs.map((run) => {
+                            return {
+                                ...run,
+                                status: "cancelled",
+                            }
+                        }),
+                    };
+                },
+            );
+
+            // Promise.all 精确 invalidate 两份缓存
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: runDetailKey,
+                    exact: true,
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: sessionDetailKey,
+                    exact: true,
+                }),
+            ]);
+
+        },
+
+        onError: async (error, variables) => {
+            // 认证周期校验
+            if (!isCurrentAuthSession(variables.authSessionId)) return;
+            if (!(error instanceof ApiError)) return;
+
+            if (error.status === 409 || error.status === 404) {
+                // 构造原目标 Query Key
+                const runDetailKey = runQueryKeys.detail(
+                    variables.authSessionId,
+                    variables.sessionId,
+                    variables.runId,
+                );
+                // 取消旧 GET
+                await Promise.all([
+                    queryClient.cancelQueries({
+                        queryKey: runDetailKey,
+                        exact: true,
+                    }),
+                ]);
+
+                // 重新校验认证周期
+                if (!isCurrentAuthSession(variables.authSessionId)) return;
+                // invalidate 目标缓存
+                queryClient.invalidateQueries({
+                    queryKey: runDetailKey,
+                    exact: true,
+                });
+            }
+        },
+    });
+
+    function handleCancelRun() {
+        // 1. 读取实时 Auth Store / UI Store，避免使用旧闭包状态。
+        const auth = useAuthStore.getState();
+        const ui = useAgentUIStore.getState();
+
+        // 2. 必须存在有效认证周期、Session ID 和 Run ID，且认证周期没有变化。
+        if (
+            !auth.accessToken ||
+            !auth.authSessionId ||
+            !ui.selectedSessionId ||
+            !ui.selectedRunId ||
+            auth.authSessionId !== authSessionId
+        ) {
+            return;
+        }
+
+        const { selectedSessionId, selectedRunId } = ui;
+        const runDetail = runDetailQuery.data;
+
+        // 3. 当前 Run Detail 必须属于当前选择的 Session/Run。
+        if (
+            !runDetail ||
+            runDetail.sessionId !== selectedSessionId ||
+            runDetail.runId !== selectedRunId
+        ) {
+            return;
+        }
+
+        // 4. 只允许取消 pending 状态的 Run。
+        if (runDetail.status !== "pending") {
+            return;
+        }
+
+        // 5. 防止重复提交取消请求。
+        if (cancelRunMutation.isPending) {
+            return;
+        }
+
+        // 6. 提交不可变的认证周期和资源 ID 快照。
+        cancelRunMutation.mutate({
+            authSessionId: auth.authSessionId,
+            sessionId: selectedSessionId,
+            runId: selectedRunId,
+        });
+    }
+
 
 
     return (
@@ -680,6 +848,21 @@ export function AuthSmokePanel() {
                                             <p>Created At: {runDetailQuery.data?.createdAt}</p>
                                             <p>Question: {runDetailQuery.data?.question}</p>
                                             <p>Status: {runDetailQuery.data?.status}</p>
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    (runDetailQuery.data.status !== "pending" && cancelRunMutation.variables?.runId === selectedRunId) ||
+                                                    cancelRunMutation.isPending || 
+                                                    runDetailQuery.data.status === "cancelled" ||
+                                                    (cancelRunMutation.variables?.sessionId === deleteMutation.variables?.sessionId && deleteMutation.isPending)||
+                                                    !authSessionId
+                                                }
+                                                onClick={handleCancelRun}
+                                            >
+                                                {cancelRunMutation.isPending
+                                                    ? "取消中..."
+                                                    : "取消 Run"}
+                                            </button>
                                         </>
                                     )}
                                     {runDetailQuery.isError && (
