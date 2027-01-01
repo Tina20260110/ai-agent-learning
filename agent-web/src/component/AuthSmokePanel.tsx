@@ -557,12 +557,14 @@ export function AuthSmokePanel() {
                     return {
                         ...oldData,
 
-                        runs: oldData.runs.map((run) => {
-                            return {
-                                ...run,
-                                status: "cancelled",
-                            }
-                        }),
+                        runs: oldData.runs.map((run) =>
+                            run.runId === variables.runId
+                                ? {
+                                    ...run,
+                                    status: result.status,
+                                }
+                                : run
+                        ),
                     };
                 },
             );
@@ -593,10 +595,18 @@ export function AuthSmokePanel() {
                     variables.sessionId,
                     variables.runId,
                 );
+                const sessionDetailKey = sessionQueryKeys.detail(
+                    variables.authSessionId,
+                    variables.sessionId,
+                );
                 // 取消旧 GET
                 await Promise.all([
                     queryClient.cancelQueries({
                         queryKey: runDetailKey,
+                        exact: true,
+                    }),
+                    queryClient.cancelQueries({
+                        queryKey: sessionDetailKey,
                         exact: true,
                     }),
                 ]);
@@ -606,6 +616,10 @@ export function AuthSmokePanel() {
                 // invalidate 目标缓存
                 queryClient.invalidateQueries({
                     queryKey: runDetailKey,
+                    exact: true,
+                });
+                queryClient.invalidateQueries({
+                    queryKey: sessionDetailKey,
                     exact: true,
                 });
             }
@@ -628,15 +642,13 @@ export function AuthSmokePanel() {
             return;
         }
 
+        if (!runDetailQuery.isSuccess) return;
+
         const { selectedSessionId, selectedRunId } = ui;
         const runDetail = runDetailQuery.data;
 
         // 3. 当前 Run Detail 必须属于当前选择的 Session/Run。
-        if (
-            !runDetail ||
-            runDetail.sessionId !== selectedSessionId ||
-            runDetail.runId !== selectedRunId
-        ) {
+        if (isSelectedRunInSession) {
             return;
         }
 
@@ -775,7 +787,11 @@ export function AuthSmokePanel() {
                                     <button type="button" disabled={updateMutation.isPending} onClick={(() => cancelEditing())}>取消</button>
                                 </>
                             )}
-                            <button disabled={deleteMutation.isPending} type="button" onClick={() => handleDelete(session)}>删除</button>
+                            <button disabled={deleteMutation.isPending ||
+                                (cancelRunMutation.isPending &&
+                                    cancelRunMutation.variables?.sessionId === session.sessionId)
+                            }
+                                type="button" onClick={() => handleDelete(session)}>删除</button>
                         </li>
                     ))}
                 </ul>
@@ -842,30 +858,42 @@ export function AuthSmokePanel() {
                             (
                                 <section>
                                     <p>AgentRun detail</p>
-                                    {runDetailQuery.data && (
-                                        <>
-                                            <p>Run ID: {runDetailQuery.data.runId}</p>
-                                            <p>Session ID: {runDetailQuery.data.sessionId}</p>
-                                            <p>Created At: {runDetailQuery.data?.createdAt}</p>
-                                            <p>Question: {runDetailQuery.data?.question}</p>
-                                            <p>Status: {runDetailQuery.data?.status}</p>
-                                            <button
-                                                type="button"
-                                                disabled={
-                                                    (runDetailQuery.data.status !== "pending" && cancelRunMutation.variables?.runId === selectedRunId) ||
-                                                    cancelRunMutation.isPending || 
-                                                    runDetailQuery.data.status === "cancelled" ||
-                                                    (cancelRunMutation.variables?.sessionId === deleteMutation.variables?.sessionId && deleteMutation.isPending)||
-                                                    !authSessionId
-                                                }
-                                                onClick={handleCancelRun}
-                                            >
-                                                {cancelRunMutation.isPending
-                                                    ? "取消中..."
-                                                    : "取消 Run"}
-                                            </button>
-                                        </>
-                                    )}
+                                    {(runDetailQuery.data) &&
+                                        (cancelRunMutation.error instanceof ApiError && cancelRunMutation.error.status === 404) ? '' :
+                                        (
+                                            <>
+                                                <p>Run ID: {runDetailQuery.data.runId}</p>
+                                                <p>Session ID: {runDetailQuery.data.sessionId}</p>
+                                                <p>Created At: {runDetailQuery.data?.createdAt}</p>
+                                                <p>Question: {runDetailQuery.data?.question}</p>
+                                                <p>Status: {runDetailQuery.data?.status}</p>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        !authSessionId ||
+                                                        !isSelectedRunInSession ||
+                                                        !runDetailQuery.isSuccess ||
+                                                        runDetailQuery.data.status !== "pending" ||
+                                                        cancelRunMutation.isPending ||
+                                                        (
+                                                            deleteMutation.isPending &&
+                                                            deleteMutation.variables?.sessionId === selectedSessionId
+                                                        )
+                                                    }
+                                                    onClick={handleCancelRun}
+                                                >
+                                                    {cancelRunMutation.isPending
+                                                        ? "取消中..."
+                                                        : "取消 Run"}
+                                                </button>
+                                            </>
+                                        )}
+                                    {
+                                        (cancelRunMutation.variables?.authSessionId === authSessionId &&
+                                            cancelRunMutation.variables?.sessionId === selectedSessionId &&
+                                            cancelRunMutation.variables?.runId === selectedRunId) && cancelRunMutation.isError &&
+                                        (<p>取消 Run 失败：{getApiErrorMessage(cancelRunMutation.error)}</p>)
+                                    }
                                     {runDetailQuery.isError && (
                                         <p role="alert">
                                             {getApiErrorMessage(runDetailQuery.error)}
