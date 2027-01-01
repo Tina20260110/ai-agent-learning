@@ -552,13 +552,13 @@ export function AuthSmokePanel() {
             </button>
             {accessToken && authSessionId && (
                 <CreateSessionSmokePanel
-                    key={authSessionId} // 保证切换登录周期后，表单组件能重新创建
+                    key={`create-session-${authSessionId}`} // 保证切换登录周期后，表单组件能重新创建
                     authSessionId={authSessionId}
                 />
             )}
             {accessToken && authSessionId && (
                 <CreateRunSmokePanel
-                    key={authSessionId}
+                    key={`create-run-${authSessionId}`}
                     authSessionId={authSessionId}
                 />
             )}

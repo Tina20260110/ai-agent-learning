@@ -63,8 +63,9 @@ export function CreateRunSmokePanel({ authSessionId }: Props) {
             await queryClient.invalidateQueries(listFilters);
             if (!isCurrentAuthSession(variables.authSessionId)) return;
             const uiStore = useAgentUIStore.getState();
-            if (uiStore.selectionRevision !== variables.selectionRevision) return;
-            selectSessionAndRun(result.sessionId, result.runId);
+            if (uiStore.selectionRevision === variables.selectionRevision) {
+                selectSessionAndRun(result.sessionId, result.runId);
+            }
             setQuestion("");
         },
     });

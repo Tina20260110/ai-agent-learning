@@ -18,11 +18,14 @@ export const useAgentUIStore =
         selectionRevision: 0,
 
         selectRun: (runId) => {
-            set({ selectedRunId: runId });
+            set((state) => ({
+                selectedRunId: runId ,selectionRevision: state.selectionRevision + 1,
+            }));
         },
 
         selectSession: (sessionId) => {
-            set({ selectedSessionId: sessionId, selectedRunId: null });
+            set((state) => ({
+                selectedSessionId: sessionId, selectedRunId: null,selectionRevision: state.selectionRevision + 1, }));
         },
         selectSessionAndRun: (
             sessionId: string,
