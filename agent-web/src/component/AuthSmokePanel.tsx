@@ -542,6 +542,7 @@ export function AuthSmokePanel() {
             queryClient.setQueryData<AgentRunDetail>(
                 runDetailKey,
                 (oldData) => {
+                    if (!oldData) return undefined;
                     return {
                         ...oldData,
                         status: "cancelled"
