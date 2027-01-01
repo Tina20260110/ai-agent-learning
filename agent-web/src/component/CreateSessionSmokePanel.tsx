@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../api/api-error-message";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKeys } from "../query/session-query-keys";
 import { useAuthStore } from "../store/useAuthStore";
+import { isCurrentAuthSession } from "../utils/utils";
 
 type CreateSessionInput = {
     title: string;
@@ -16,15 +17,12 @@ type Props = {
 };
 
 
+
 export function CreateSessionSmokePanel({authSessionId}: Props) {
     const [title, setTitle] = useState("");
     const queryClient = useQueryClient();
 
-    function isCurrentAuthSession(
-        expectedAuthSessionId: string,
-    ): boolean {
-        return expectedAuthSessionId === useAuthStore.getState().authSessionId;
-    }
+    
     const createMutation = useMutation({
         mutationFn: (variables: CreateSessionInput) => {
             const auth = useAuthStore.getState();

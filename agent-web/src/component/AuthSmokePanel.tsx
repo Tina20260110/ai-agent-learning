@@ -14,6 +14,8 @@ import { ApiError } from "../api/http-client";
 import { authQueryKeys } from "../query/auth-query-keys";
 import { runQueryKeys } from "../query/run-query-keys";
 import { getRunDetail } from "../api/runs-api";
+import { isCurrentAuthSession } from "../utils/utils";
+import { CreateRunSmokePanel } from "./CreateRunSmokePanel";
 
 type UpdateSessionInput = {
     sessionId: string;
@@ -131,12 +133,6 @@ export function AuthSmokePanel() {
 
         // 清理旧 Query Cache
         await clearPrivateQueries(oldAuthSessionId);
-    }
-
-    function isCurrentAuthSession(
-        expectedAuthSessionId: string,
-    ): boolean {
-        return expectedAuthSessionId === useAuthStore.getState().authSessionId;
     }
 
     // Query: 管理单个查询的数据和生命周期
@@ -560,6 +556,12 @@ export function AuthSmokePanel() {
                     authSessionId={authSessionId}
                 />
             )}
+            {accessToken && authSessionId && (
+                <CreateRunSmokePanel
+                    key={authSessionId}
+                    authSessionId={authSessionId}
+                />
+            )}
 
             <p>{cacheStatus}</p>
 
@@ -667,7 +669,7 @@ export function AuthSmokePanel() {
                 !accessToken ? "请先登录" :
                     !selectedSessionId ? "请选择一个 Session" :
                         !selectedRunId ? "请选择一个 Run" :
-                        isSelectedRunInSession &&
+                            isSelectedRunInSession &&
                             (
                                 <section>
                                     <p>AgentRun detail</p>
