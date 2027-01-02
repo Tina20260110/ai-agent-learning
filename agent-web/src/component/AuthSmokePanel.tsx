@@ -16,6 +16,7 @@ import { runQueryKeys } from "../query/run-query-keys";
 import { cancelRun, getRunDetail, type AgentRunDetail } from "../api/runs-api";
 import { isCurrentAuthSession } from "../utils/utils";
 import { CreateRunSmokePanel } from "./CreateRunSmokePanel";
+import { refreshPrivateQueries } from "../query/private-query-utils";
 
 type UpdateSessionInput = {
     sessionId: string;
@@ -194,10 +195,15 @@ export function AuthSmokePanel() {
         refetchOnWindowFocus: true,
     });
 
+    const isSessionDetailNotFound =
+        sessionDetailQuery.error instanceof ApiError &&
+        sessionDetailQuery.error.status === 404;
+
 
     // 确认 Session Detail 属于当前 Session
     // 使用 runs.some() 检查 selectedRunId
     const isSelectedRunInSession = Boolean(
+        !isSessionDetailNotFound &&
         selectedSessionId &&
         selectedRunId &&
         sessionDetailQuery.data?.sessionId === selectedSessionId &&
@@ -360,6 +366,13 @@ export function AuthSmokePanel() {
     }
 
     function startEditing(session: SessionSummary) {
+        if (
+            deleteMutation.isPending &&
+            deleteMutation.variables?.sessionId === session.sessionId
+        ) {
+            return;
+        }
+
         setEditingSessionId(session.sessionId);
 
         setEditTitle(session.title);
@@ -377,12 +390,13 @@ export function AuthSmokePanel() {
         if (!editingSessionId
             || !title || updateMutation.isPending
             || !auth.authSessionId ||
-            auth.authSessionId !== authSessionId) return;
+            auth.authSessionId !== authSessionId ||
+            (deleteMutation.isPending &&
+                deleteMutation.variables?.sessionId === editingSessionId)
+        ) return;
         updateMutation.reset();
         updateMutation.mutate({ title, sessionId: editingSessionId, authSessionId: auth.authSessionId });
     }
-
-
 
     const deleteMutation = useMutation({
         mutationFn: (variables: DeleteSessionInput) => {
@@ -433,11 +447,9 @@ export function AuthSmokePanel() {
 
             // 移除所属 Run 缓存
             queryClient.removeQueries(runFilters)
-            // 保留原有 Session List invalidation 删除一个后，Session list 缓存失效
-            await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(variables.authSessionId),
-                exact: true,
-            });
+
+            await refreshPrivateQueries(queryClient, variables.authSessionId, [sessionQueryKeys.list(variables.authSessionId)]);
+
         },
     });
 
@@ -455,6 +467,14 @@ export function AuthSmokePanel() {
         ) {
             return;
         }
+
+        if (
+            updateMutation.isPending &&
+            updateMutation.variables?.sessionId === session.sessionId
+        ) {
+            return;
+        }
+
         deleteMutation.reset();
         deleteMutation.mutate({ sessionId: session.sessionId, authSessionId: auth.authSessionId });
 
@@ -477,22 +497,14 @@ export function AuthSmokePanel() {
 
 
         onSuccess: async (_data, variables) => {
-            if (!isCurrentAuthSession(variables.authSessionId)) return;
-            await Promise.all([
-                queryClient.invalidateQueries({
-                    queryKey: sessionQueryKeys.list(
-                        variables.authSessionId
-                    ),
-                    exact: true,
-                }),
-                queryClient.invalidateQueries({
-                    queryKey: sessionQueryKeys.detail(
-                        variables.authSessionId,
-                        variables.sessionId,
-                    ),
-                    exact: true,
-                }),
-            ]);
+            await refreshPrivateQueries(
+                queryClient,
+                variables.authSessionId,
+                [
+                    sessionQueryKeys.list(variables.authSessionId),
+                    sessionQueryKeys.detail(variables.authSessionId, variables.sessionId),
+                ]
+            );
 
             if (!isCurrentAuthSession(variables.authSessionId)) return;
             setEditingSessionId(null);
@@ -590,10 +602,7 @@ export function AuthSmokePanel() {
         },
 
         onError: async (error, variables) => {
-            // 认证周期校验
-            if (!isCurrentAuthSession(variables.authSessionId)) return;
             if (!(error instanceof ApiError)) return;
-
             if (error.status === 409 || error.status === 404) {
                 // 构造原目标 Query Key
                 const runDetailKey = runQueryKeys.detail(
@@ -605,33 +614,8 @@ export function AuthSmokePanel() {
                     variables.authSessionId,
                     variables.sessionId,
                 );
-                // 取消旧 GET
-                await Promise.all([
-                    queryClient.cancelQueries({
-                        queryKey: runDetailKey,
-                        exact: true,
-                    }),
-                    queryClient.cancelQueries({
-                        queryKey: sessionDetailKey,
-                        exact: true,
-                    }),
-                ]);
+                await refreshPrivateQueries(queryClient, variables.authSessionId, [runDetailKey, sessionDetailKey]);
 
-                // 重新校验认证周期
-                if (!isCurrentAuthSession(variables.authSessionId)) return;
-                // invalidate 目标缓存
-                await Promise.all(
-                    [
-                        queryClient.invalidateQueries({
-                            queryKey: runDetailKey,
-                            exact: true,
-                        }),
-                        queryClient.invalidateQueries({
-                            queryKey: sessionDetailKey,
-                            exact: true,
-                        })
-                    ]
-                )
             }
         },
     });
@@ -807,15 +791,34 @@ export function AuthSmokePanel() {
                             >
                                 {session.title}（{session.runCount} Runs）
                             </button>
-                            <button disabled={updateMutation.isPending} type="button" onClick={() => startEditing(session)}>编辑</button>
+                            <button
+                                disabled={
+                                    updateMutation.isPending ||
+                                    (deleteMutation.isPending &&
+                                        deleteMutation.variables?.sessionId === session.sessionId)
+                                }
+                                type="button"
+                                onClick={() => startEditing(session)}
+                            >编辑</button>
                             {editingSessionId === session.sessionId && (
                                 <>
                                     <input maxLength={100} disabled={updateMutation.isPending} value={editTitle} onChange={(event) => setEditTitle(event.target.value)}></input>
-                                    <button type="button" disabled={!editTitle.trim() || updateMutation.isPending} onClick={() => handleSave()}>保存</button>
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            !editTitle.trim() ||
+                                            updateMutation.isPending ||
+                                            (deleteMutation.isPending &&
+                                                deleteMutation.variables?.sessionId === editingSessionId)
+                                        }
+                                        onClick={() => handleSave()}
+                                    >保存</button>
                                     <button type="button" disabled={updateMutation.isPending} onClick={(() => cancelEditing())}>取消</button>
                                 </>
                             )}
                             <button disabled={deleteMutation.isPending ||
+                                (updateMutation.isPending &&
+                                    updateMutation.variables?.sessionId === session.sessionId) ||
                                 (cancelRunMutation.isPending &&
                                     cancelRunMutation.variables?.sessionId === session.sessionId)
                             }
@@ -834,7 +837,7 @@ export function AuthSmokePanel() {
                                 {getApiErrorMessage(sessionDetailQuery.error)}
                             </p>
                         )}
-                        {sessionDetailQuery.data && (
+                        {sessionDetailQuery.data && !isSessionDetailNotFound && (
                             <>
                                 <p>
                                     {sessionDetailQuery.data.title}（

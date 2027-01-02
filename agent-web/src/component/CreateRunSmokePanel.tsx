@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../api/api-error-message";
 import { createRun } from "../api/runs-api";
 import { sessionQueryKeys } from "../query/session-query-keys";
 import { isCurrentAuthSession } from "../utils/utils";
+import { refreshPrivateQueries } from "../query/private-query-utils";
 
 type Props = {
     authSessionId: string;
@@ -50,17 +51,8 @@ export function CreateRunSmokePanel({ authSessionId }: Props) {
         retry: false,
 
         onSuccess: async (result, variables) => {
-            if (!isCurrentAuthSession(variables.authSessionId)) return;
-
-            const listFilters = {
-                queryKey: sessionQueryKeys.list(
-                    variables.authSessionId,
-                ),
-                exact: true,
-            };
-            await queryClient.cancelQueries(listFilters);
-            if (!isCurrentAuthSession(variables.authSessionId)) return;
-            await queryClient.invalidateQueries(listFilters);
+            await refreshPrivateQueries(queryClient, variables.authSessionId, [sessionQueryKeys.list(variables.authSessionId)]);
+            
             if (!isCurrentAuthSession(variables.authSessionId)) return;
             const uiStore = useAgentUIStore.getState();
             if (uiStore.selectionRevision === variables.selectionRevision) {

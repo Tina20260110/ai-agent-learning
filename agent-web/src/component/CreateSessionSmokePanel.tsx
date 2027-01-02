@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKeys } from "../query/session-query-keys";
 import { useAuthStore } from "../store/useAuthStore";
 import { isCurrentAuthSession } from "../utils/utils";
+import { refreshPrivateQueries } from "../query/private-query-utils";
 
 type CreateSessionInput = {
     title: string;
@@ -18,11 +19,11 @@ type Props = {
 
 
 
-export function CreateSessionSmokePanel({authSessionId}: Props) {
+export function CreateSessionSmokePanel({ authSessionId }: Props) {
     const [title, setTitle] = useState("");
     const queryClient = useQueryClient();
 
-    
+
     const createMutation = useMutation({
         mutationFn: (variables: CreateSessionInput) => {
             const auth = useAuthStore.getState();
@@ -33,16 +34,21 @@ export function CreateSessionSmokePanel({authSessionId}: Props) {
         // 本节暂不自动重试写入请求
         retry: false,
 
-        onSuccess: async(_data,variables) => {
-            if(!isCurrentAuthSession(variables.authSessionId)) return;
-            
-            // 让当前登录周期的 Session 列表缓存失效
-            // 活动中的 Query 会重新获取最新数据
-            await queryClient.invalidateQueries({
-                queryKey: sessionQueryKeys.list(variables.authSessionId),
-                exact: true,
-            });
-            if(!isCurrentAuthSession(variables.authSessionId)) return;
+        onSuccess: async (_data, variables) => {
+            await refreshPrivateQueries(
+                queryClient,
+                variables.authSessionId,
+                [
+                    sessionQueryKeys.list(
+                        variables.authSessionId,
+                    ),
+                ],
+            );
+
+            if (!isCurrentAuthSession(variables.authSessionId)) {
+                return;
+            }
+
             setTitle("");
         },
     });
@@ -50,7 +56,7 @@ export function CreateSessionSmokePanel({authSessionId}: Props) {
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const auth = useAuthStore.getState();
-        
+
         const newTitle = title.trim();
 
         if (!newTitle || createMutation.isPending || !auth.authSessionId || auth.authSessionId !== authSessionId) {
